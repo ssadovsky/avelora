@@ -279,6 +279,137 @@
         return { rects, platform: null, w: W, d: D, h: 1.6 };
     }
 
+    // ------------------------------------------------------------------ статусный загон в стиле Штормграда (у казармы)
+    // Каменный цоколь и массивные столбы с пирамидками, кованые решётки/стяжки/фонари, дубовый брус (mbeam),
+    // распахнутые внутрь ворота, навес с синей черепицей, корыто с водой. Пропы (сено, бочки, ящики) ставятся в world_data.js.
+    function buildRoyalCorral(B, cfg) {
+        const W = cfg.W || 15, D = cfg.D || 13, G = cfg.gate || 3.8, STEP = cfg.step || 2.8;
+        const hw = W / 2, hd = D / 2, g = G / 2;
+        const rects = [];
+        const rect = (x0, x1, z0, z1) => rects.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) });
+        const OAK = [1.14, 0.96, 0.78];
+        const IRON = 0.52;
+        const BLUE_ROOF = [0.22, 0.42, 0.92];
+        const bm = (cx, cy, cz, sx, sy, sz, t, o) => B.box('mbeam', cx, cy, cz, sx, sy, sz, Object.assign({ uv: 1.36, t: t || OAK, vert: sy > sx && sy > sz, bottom: true }, o || {}));
+
+        // Каменный столб с цоколем, кованым поясом, карнизом и 4-скатной пирамидкой (материалы домов: mstone + mplinth)
+        const pillar = (x, z, big) => {
+            const w = big ? 0.78 : 0.68, h = big ? 1.72 : 1.54, capH = big ? 0.44 : 0.38;
+            B.box('mplinth', x, 0.08, z, w + 0.18, 0.36, w + 0.18, { uv: 0.45, t: 1.04, bottom: true });
+            B.box('mstone', x, 0.26 + h / 2, z, w, h, w, { uv: 1.15, t: 1.08, bottom: true });
+            B.box('dark', x, 0.26 + h * 0.48, z, w + 0.05, 0.07, w + 0.05, { t: IRON, bottom: true });
+            B.box('mplinth', x, 0.26 + h + 0.07, z, w + 0.16, 0.14, w + 0.16, { uv: 0.45, t: 1.08, bottom: true });
+            const yb = 0.26 + h + 0.14, yt = yb + capH, hc = w / 2 + 0.05;
+            B.poly('mplinth', [[x - hc, yb, z + hc], [x + hc, yb, z + hc], [x, yt, z]], [0, 0.6, 0.8], { uv: 0.45, t: 1.10 });
+            B.poly('mplinth', [[x + hc, yb, z + hc], [x + hc, yb, z - hc], [x, yt, z]], [0.8, 0.6, 0], { uv: 0.45, t: 1.05 });
+            B.poly('mplinth', [[x + hc, yb, z - hc], [x - hc, yb, z - hc], [x, yt, z]], [0, 0.6, -0.8], { uv: 0.45, t: 1.00 });
+            B.poly('mplinth', [[x - hc, yb, z - hc], [x - hc, yb, z + hc], [x, yt, z]], [-0.8, 0.6, 0], { uv: 0.45, t: 1.05 });
+        };
+
+        // Секция ограды от (x0,z0) до (x1,z1): каменный бордюр, дубовые балки (mbeam), кованая решётка, стяжки
+        const wall = (x0, z0, x1, z1) => {
+            const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / STEP));
+            const ang = Math.atan2(z1 - z0, x1 - x0);
+            for (let i = 0; i <= n; i++) {
+                const px = x0 + (x1 - x0) * i / n, pz = z0 + (z1 - z0) * i / n;
+                const isCorner = (Math.abs(Math.abs(px) - hw) < 0.1 && Math.abs(Math.abs(pz) - hd) < 0.1);
+                const isGatePost = (Math.abs(pz - hd) < 0.1 && Math.abs(Math.abs(px) - g) < 0.1);
+                pillar(px, pz, isCorner || isGatePost);
+            }
+            for (let i = 0; i < n; i++) {
+                const ax = x0 + (x1 - x0) * i / n, az = z0 + (z1 - z0) * i / n;
+                const bx = x0 + (x1 - x0) * (i + 1) / n, bz = z0 + (z1 - z0) * (i + 1) / n;
+                const mx = (ax + bx) / 2, mz = (az + bz) / 2, segL = Math.hypot(bx - ax, bz - az);
+                B.frame({ x: mx, z: mz, yaw: -ang }, () => {
+                    const span = Math.max(0.5, segL - 0.62);
+                    // каменный бордюр-цоколь (мелкая кладка mstone + полка mplinth, в тон домов)
+                    B.box('mplinth', 0, 0.07, 0, span + 0.1, 0.24, 0.48, { uv: 0.45, t: 1.04, bottom: true });
+                    B.box('mstone', 0, 0.35, 0, span + 0.06, 0.32, 0.40, { uv: 1.15, t: 1.08, bottom: true });
+                    B.box('mplinth', 0, 0.54, 0, span + 0.08, 0.07, 0.46, { uv: 0.45, t: 1.08, bottom: true });
+                    // нижняя и верхняя дубовые балки (mbeam, волокна вдоль длины)
+                    bm(0, 0.69, 0, span + 0.08, 0.14, 0.16);
+                    bm(0, 1.44, 0, span + 0.08, 0.16, 0.18);
+                    // кованые стяжки у столбов и по центру
+                    for (const sx of [-span * 0.44, 0, span * 0.44]) {
+                        B.box('dark', sx, 1.44, 0, 0.08, 0.18, 0.21, { t: IRON, bottom: true });
+                        B.box('dark', sx, 0.69, 0, 0.08, 0.16, 0.19, { t: IRON, bottom: true });
+                    }
+                    // кованые вертикальные прутья решётки + перемычка
+                    const bars = Math.max(3, Math.floor(span / 0.32));
+                    for (let k = 1; k < bars; k++) {
+                        const bxLocal = -span / 2 + span * k / bars;
+                        B.box('dark', bxLocal, 1.06, 0, 0.04, 0.62, 0.04, { t: IRON, bottom: true });
+                    }
+                    B.box('dark', 0, 1.06, 0, span, 0.04, 0.05, { t: IRON, bottom: true });
+                });
+            }
+            const th = 0.36;
+            rect(Math.min(x0, x1) - th, Math.max(x0, x1) + th, Math.min(z0, z1) - th, Math.max(z0, z1) + th);
+        };
+
+        wall(-hw, -hd, hw, -hd);               // задняя (-Z)
+        wall(-hw, -hd, -hw, hd);               // левая (-X)
+        wall(hw, -hd, hw, hd);                 // правая (+X)
+        wall(-hw, hd, -g, hd);                 // передняя левая (+Z)
+        wall(g, hd, hw, hd);                   // передняя правая (+Z)
+
+        // Двустворчатые ворота (распахнуты внутрь под ~76°, чтобы можно было заезжать верхом)
+        const leafW = g - 0.16;
+        const gateLeaf = (px, pz, sideSign, yaw) => {
+            B.frame({ x: px, z: pz, yaw }, () => {
+                const planks = 5, pw = leafW / planks;
+                for (let i = 0; i < planks; i++) {
+                    const lx = sideSign * (pw * (i + 0.5));
+                    const archH = 1.38 + Math.sin((i + 0.5) / planks * Math.PI) * 0.22;
+                    bm(lx, archH / 2 + 0.08, 0, pw - 0.015, archH, 0.09);
+                }
+                for (const hy of [0.42, 1.15]) {
+                    B.box('dark', sideSign * leafW * 0.45, hy, 0, leafW * 0.88, 0.08, 0.12, { t: IRON, bottom: true });
+                }
+                B.box('dark', sideSign * (leafW - 0.24), 0.88, 0.08, 0.13, 0.13, 0.04, { t: IRON, bottom: true });
+                B.box('dark', sideSign * (leafW - 0.24), 0.88, -0.08, 0.13, 0.13, 0.04, { t: IRON, bottom: true });
+            });
+        };
+        // распахнуты настежь внутрь, ровно вдоль передней стены забора
+        gateLeaf(-g - 0.38, hd - 0.28, 1, Math.PI);
+        gateLeaf(g + 0.38, hd - 0.28, -1, -Math.PI);
+
+        // Навес от дождя у задней стены (дубовые столбы + синяя черепица + фронтоны строго в системе навеса)
+        const shW = 5.4, shD = 3.2, shX = 0, shZ = -hd + 2.3, shH = 2.45;
+        for (const sx of [-shW / 2 + 0.3, shW / 2 - 0.3]) {
+            for (const sz of [-shD / 2 + 0.3, shD / 2 - 0.3]) {
+                const px = shX + sx, pz = shZ + sz;
+                B.box('mplinth', px, 0.12, pz, 0.34, 0.28, 0.34, { uv: 0.45, t: 1.04, bottom: true });
+                bm(px, 0.24 + shH / 2, pz, 0.20, shH, 0.20);
+                rect(px - 0.22, px + 0.22, pz - 0.22, pz + 0.22);
+            }
+            bm(shX + sx, shH + 0.18, shZ, 0.18, 0.18, shD);
+        }
+        for (const sz of [-shD / 2 + 0.3, shD / 2 - 0.3]) {
+            bm(shX, shH + 0.18, shZ + sz, shW, 0.18, 0.18);
+        }
+        const ra = 0.52, rRun = shD / 2 + 0.45, rLen = rRun / Math.cos(ra) + 0.12;
+        const rYE = shH + 0.24 - 0.45 * Math.tan(ra), rYR = shH + 0.24 + (shD / 2) * Math.tan(ra);
+        const rYC = (rYE + rYR) / 2, rZC = rRun / 2;
+        B.box('slate', shX, rYC, shZ + rZC, shW + 0.8, 0.11, rLen, { rx: ra, t: BLUE_ROOF, bottom: true, uv: 1.0 });
+        B.box('slate', shX, rYC, shZ - rZC, shW + 0.8, 0.11, rLen, { rx: -ra, t: BLUE_ROOF, bottom: true, uv: 1.0 });
+        bm(shX, rYR + 0.07, shZ, shW + 0.88, 0.14, 0.22);
+        // Фронтоны внутри frame(shX, shZ), чтобы не улетали в z = 0
+        B.frame({ x: shX, z: shZ, yaw: 0 }, () => {
+            B.prism('mbeam', 'x', -shW / 2 + 0.28, shH + 0.24, shD / 2 - 0.05, (shD / 2 - 0.05) * Math.tan(ra), 0.16, { uv: 1.36, t: OAK });
+            B.prism('mbeam', 'x', shW / 2 - 0.28, shH + 0.24, shD / 2 - 0.05, (shD / 2 - 0.05) * Math.tan(ra), 0.16, { uv: 1.36, t: OAK });
+        });
+
+        // Поилка-корыто с водой у левой стенки (наборная из mbeam + вода)
+        const trX = -hw + 2.2, trZ = -1.0;
+        bm(trX, 0.34, trZ, 0.95, 0.46, 2.3);
+        B.box('glass', trX, 0.56, trZ, 0.75, 0.05, 2.08, { t: [0.45, 0.75, 1.0] });
+        for (const sz of [-0.95, 0, 0.95]) B.box('dark', trX, 0.34, trZ + sz, 1.0, 0.48, 0.06, { t: IRON, bottom: true });
+        rect(trX - 0.55, trX + 0.55, trZ - 1.2, trZ + 1.2);
+
+        return { rects, platform: null, w: W, d: D, h: 3.6 };
+    }
+
     /** резная панель пилона (2.5 x 5.2 м → 480x1000), как арочные панели храма: рамка, тёмная ниша, розетка, насечки */
     function makeGatePanelTex() {
         const W = 480, H = 1000, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
@@ -2011,8 +2142,8 @@
         return { rects: [], platform: null, platforms, w: W, d: D, h: 0.7 };
     }
 
-    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, castleWall: buildCastleWall, buildTempleGate };
-    const CAMERA_BLOCK = { seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], castleWall: ['wallstone', 'wallcap'] };
+    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, buildTempleGate };
+    const CAMERA_BLOCK = { seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'] };
 
     // ------------------------------------------------------------------ менеджер локации
     class AveloraTown {
@@ -2049,7 +2180,7 @@
                 }
                 else if (b.type === 'chapel') { dims = Math.hypot(6.8, 6.2); cx += 2 * Math.cos(b.r || 0); cz -= 2 * Math.sin(b.r || 0); }   // неф смещён на +2 м по локальному x
                 else dims = b.type === 'marbleTemple' ? Math.hypot((b.HX || 3.9) + 0.8, (b.HZ || 5.0) + 0.8) : Math.hypot((b.W || 8.2) / 2 + 1, (b.D || 6.2) / 2 + 1);
-                if (b.type === 'corral') dims = Math.hypot((b.W || 14) / 2 + 1, (b.D || 11) / 2 + 1);
+                if (b.type === 'corral' || b.type === 'royalCorral') dims = Math.hypot((b.W || 14) / 2 + 1, (b.D || 11) / 2 + 1);
                 if (b.type === 'portalVeil') dims = 3;     // площадку и горы вокруг врат задаёт world_data (flatSpots), здесь только чистим траву
                 else if (b.type === 'runeGate') dims = 12;     // площадку выравнивает плаза подвала (cellar.js), здесь только чистим траву
                 else {

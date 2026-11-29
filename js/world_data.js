@@ -2517,9 +2517,10 @@ window.LOCATIONS = {
                 ...[14, 26, 38, 50, 62, 70].map(x => ({ x, z: 43, radius: 12, blend: 8, hFrom: [71.0, 0.0] })),                  // дорога вдоль южной стены z = 43
                 ...[14, 26, 38].map(z => ({ x: 43, z, radius: 11, blend: 8, hFrom: [71.0, 0.0] }))                             // лавка и кузница
             ],
-            // выемки без камня (terrain.js _buildPathDistTexture): загон остаётся с травой — внутренность ограды (x 64.25…75.25, z 28.5…42.5) (спереди ровно по ограде)
+            // выемки без камня (terrain.js _buildPathDistTexture): загоны остаются с травой — внутренность ограды
             stoneHoles: [
-                [64.25, 28.5, 75.25, 42.5]
+                [64.25, 28.5, 75.25, 42.5],
+                [87.5, 28.0, 100.5, 43.0]
             ],
             paths: [
                 // ВНИМАНИЕ: шейдер рисует все каменные дороги одной шириной — width последней (не thin) дороги; узкие — только с thin: true
@@ -2581,6 +2582,8 @@ window.LOCATIONS = {
                 // процедурные врата (type 'runeGate') заменены моделью props rune_chapel; для отката — вернуть строку:
                 // загон конюшни (town.js corral): южнее конюшни, проход на запад к поперечной дороге; W — вдоль z (с севера на юг), D — вдоль x
                 { id: 'rl_corral', type: 'corral', x: 69.75, z: 35.5, r: -Math.PI / 2, W: 14, D: 11 },
+                // статусный загон в стиле Штормграда (town.js royalCorral): через дорогу от основного загона, южнее казармы; ворота на запад к дороге x = 78
+                { id: 'rl_corral_east', type: 'royalCorral', x: 94.0, z: 35.5, r: -Math.PI / 2, W: 15, D: 13 },
                 // Городская стена (town.js castleWall): 8 модулей по 5 м = 40 м, тонкая плоская; концы заходят в тело башен.
                 // Идёт строго на запад (z=50) от западной башни ворот (x≈51.7) до дозорной башни (x=10.8).
                 { id: 'rl_wall_gate_to_tower', type: 'castleWall', x: 51.3, z: 50.0, r: -Math.PI / 2, sections: 8 },
@@ -2751,7 +2754,12 @@ window.LOCATIONS = {
             // кузница «Синее пламя» (Meshy Blue Ember Forge, S=9.5, 90k тр.): южнее лавки через 2 м, СВ угол основания (51; 26), до z≈43; дверь на восток, к дороге, труба (горн) на север
             { id: 'runeLands.ember_forge', prop: 'ember_forge', x: 43.62, z: 34.42, r: Math.PI / 2, dy: -0.05 },
             // под землёй, в центре рунического круга зала; dy опускает основание (земляной диск) под пол, площадка вровень с полом
-            { id: 'runeLands.rune_portal', prop: 'rune_portal', x: 102.6, z: 0.0, r: Math.PI * 1.5, under: 'oldCellar', dy: -0.62 }
+            { id: 'runeLands.rune_portal', prop: 'rune_portal', x: 102.6, z: 0.0, r: Math.PI * 1.5, under: 'oldCellar', dy: -0.62 },
+            // Детали у статусного загона (rl_corral_east): бочки и ящики
+            { id: 'rl.corral_barrel_1', prop: 'cargo1_barrel_s1', x: 98.2, z: 33.8, r: 0.3, s: 1.0, yFrom: [71.0, 0.0] },
+            { id: 'rl.corral_crate_1', prop: 'cargo1_crate_a', x: 98.3, z: 34.7, r: 0.2, s: 1.0, yFrom: [71.0, 0.0] },
+            { id: 'rl.corral_barrel_2', prop: 'cargo1_barrel_s2', x: 86.7, z: 27.6, r: 0.5, s: 1.0, yFrom: [71.0, 0.0] },
+            { id: 'rl.corral_crate_2', prop: 'cargo1_crate_a', x: 86.7, z: 28.5, r: -0.3, s: 1.0, yFrom: [71.0, 0.0] }
         ],
 
         creatures: [
