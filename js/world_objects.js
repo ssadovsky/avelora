@@ -397,7 +397,7 @@
             if (def.walkSurface && this.terrain.addSurface && !p.noObstacle) {   // низкие камни у основания скалы ходимы (герой поднимается по их поверхности)
                 const w = def.walkSurface, bin = atob(w.data), u8 = new Uint8Array(bin.length);
                 for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-                const py = (p.yFrom ? this.terrain._getRawHeightBase(p.yFrom[0], p.yFrom[1]) : this.terrain.getHeightAt(p.x, p.z)) - 0.02 + (p.dy || 0);
+                const py = (p.yFrom ? this.terrain._getRawHeightBase(p.yFrom[0], p.yFrom[1]) : this.terrain.getHeightAt(p.x, p.z, null)) - 0.02 + (p.dy || 0);
                 this.terrain.addSurface({
                     id: 'prop:' + (p.id || p.prop), x: p.x, z: p.z, cos: Math.cos(p.r || 0), sin: Math.sin(p.r || 0), s: s, noRamp: !!w.nav,
                     y: py + (w.y0 || 0) * s, c: w.c, x0: w.x0, z0: w.z0, nx: w.nx, nz: w.nz, d: new Int16Array(u8.buffer),
@@ -417,7 +417,7 @@
                 if (this.disposed) return null;
                 const v = variants[(p.variant || 0) % variants.length];
                 const obj = v.clone();
-                obj.position.set(p.x, underCel ? underCel.F - 0.02 + (p.dy || 0) : (p.yFrom ? this.terrain._getRawHeightBase(p.yFrom[0], p.yFrom[1]) : (def.walkSurface && this.terrain.getRawHeightAt ? this.terrain.getRawHeightAt(p.x, p.z) : this.terrain.getHeightAt(p.x, p.z))) - 0.02 + (p.dy || 0), p.z);   // walkSurface: земля без самой ходимой поверхности, иначе меш поднимается вместе с ней; yFrom: высота берётся в другой точке (уровень луга)
+                obj.position.set(p.x, underCel ? underCel.F - 0.02 + (p.dy || 0) : (p.yFrom ? this.terrain._getRawHeightBase(p.yFrom[0], p.yFrom[1]) : (def.walkSurface && this.terrain.getRawHeightAt ? this.terrain.getRawHeightAt(p.x, p.z) : this.terrain.getHeightAt(p.x, p.z, null))) - 0.02 + (p.dy || 0), p.z);   // walkSurface: земля без самой ходимой поверхности, иначе меш поднимается вместе с ней; yFrom: высота берётся в другой точке (уровень луга)
                 obj.rotation.y = p.r || 0;
                 obj.scale.setScalar(s);
                 obj.name = `prop:${p.id || p.prop}`;
@@ -433,7 +433,7 @@
                         id: 'prop:' + (p.id || p.prop), x: p.x, z: p.z, cos: c, sin: sn,
                         oct: pf.oct ? pf.oct * s : 0, hx: (pf.hx || half) * s, hz: half,
                         y: base + (pf.y || 0) * s, rampLen: rl, rampHx: (pf.rampHx || 0.7) * s,
-                        endY: this.terrain.getHeightAt(ex, ez),
+                        endY: this.terrain.getHeightAt(ex, ez, null),
                         reach2: Math.pow(half * 1.5 + rl + 0.8, 2)
                     });
                 }
@@ -521,7 +521,7 @@
                     });
                     model.position.y = -box.min.y * k;
                     holder.add(model);
-                    holder.position.set(p.x, this.terrain.getHeightAt(p.x, p.z), p.z);
+                    holder.position.set(p.x, this.terrain.getHeightAt(p.x, p.z, null), p.z);
                     holder.rotation.y = p.r || 0;
                     holder.name = `npc:${rec.id}`;
                     this.root.add(holder);
@@ -758,7 +758,7 @@
             const proxyGeo = new THREE.CylinderGeometry(r, r, h, 12, 1);
             proxyGeo.translate(0, h / 2, 0);
             const proxy = new THREE.Mesh(proxyGeo, AveloraWorldObjects.proxyMaterial());
-            proxy.position.set(p.x, this.terrain.getHeightAt(p.x, p.z) + (p.y || 0) * 0.5 - 0.15, p.z);
+            proxy.position.set(p.x, this.terrain.getHeightAt(p.x, p.z, null) + (p.y || 0) * 0.5 - 0.15, p.z);
             proxy.userData.pickupId = pile.id;
             this.root.add(proxy);
             if (window.AveloraHitDebug) window.AveloraHitDebug.attach(proxy, 'pile');
