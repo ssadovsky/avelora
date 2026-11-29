@@ -697,7 +697,7 @@ class MedievalCharacter {
             .addScaledVector(f, fw).addScaledVector(rt, side * sideSign).addScaledVector(this._up, up).normalize();
 
         // gallop: the rider leans into the run (eased)
-        const gal = this.isMoving ? 1 : 0;
+        const gal = this.isMoving ? (this.mountGaitLean !== undefined ? this.mountGaitLean : 1) : 0;
         this.mountGallop = (this.mountGallop || 0) + (gal - (this.mountGallop || 0)) * Math.min(1, delta * 4);
         const lean = (P.lean + P.gallopLean * this.mountGallop) * DEG * w;
         // (+angle about `right` swings a hanging limb forward, i.e. tips an upright torso BACK -> negative = lean forward)

@@ -2755,9 +2755,11 @@ window.LOCATIONS = {
             { id: 'runeLands.ember_forge', prop: 'ember_forge', x: 43.62, z: 34.42, r: Math.PI / 2, dy: -0.05 },
             // под землёй, в центре рунического круга зала; dy опускает основание (земляной диск) под пол, площадка вровень с полом
             { id: 'runeLands.rune_portal', prop: 'rune_portal', x: 102.6, z: 0.0, r: Math.PI * 1.5, under: 'oldCellar', dy: -0.62 },
-            // Детали у статусного загона (rl_corral_east): бочки и ящики
-            { id: 'rl.corral_barrel_1', prop: 'cargo1_barrel_s1', x: 98.2, z: 33.8, r: 0.3, s: 1.0, yFrom: [71.0, 0.0] },
-            { id: 'rl.corral_crate_1', prop: 'cargo1_crate_a', x: 98.3, z: 34.7, r: 0.2, s: 1.0, yFrom: [71.0, 0.0] },
+            // Детали у статусного загона (rl_corral_east): поилка у северной стенки, коновязь под навесом, бочка и ящик в углу
+            { id: 'rl.corral_trough', prop: 'stable_trough', x: 93.5, z: 29.0, r: 0.0, s: 1.45, yFrom: [71.0, 0.0] },
+            { id: 'rl.corral_hitch', prop: 'hitching_post', x: 99.1, z: 35.5, r: Math.PI / 2, s: 1.4, yFrom: [71.0, 0.0] },
+            { id: 'rl.corral_barrel_1', prop: 'cargo1_barrel_s1', x: 99.5, z: 41.8, r: 0.3, s: 1.0, yFrom: [71.0, 0.0] },
+            { id: 'rl.corral_crate_1', prop: 'cargo1_crate_a', x: 98.7, z: 42.0, r: 0.15, s: 1.0, yFrom: [71.0, 0.0] },
             { id: 'rl.corral_barrel_2', prop: 'cargo1_barrel_s2', x: 86.7, z: 27.6, r: 0.5, s: 1.0, yFrom: [71.0, 0.0] },
             { id: 'rl.corral_crate_2', prop: 'cargo1_crate_a', x: 86.7, z: 28.5, r: -0.3, s: 1.0, yFrom: [71.0, 0.0] }
         ],
@@ -2765,6 +2767,7 @@ window.LOCATIONS = {
         creatures: [
             { id: 'runeLands.snow_leopard_1', type: 'snow_leopard', x: 69.75, z: 39.0, r: -1.2, passive: true, wanderRadius: 1.8 },   // неприкасаемый (passive), держится в южной половине загона, радиус блуждания мал — со вторым зверем не пересекается
             { id: 'runeLands.silver_wolf_1', type: 'silver_wolf', x: 69.75, z: 32.0, r: 1.9, passive: true, wanderRadius: 1.8 },   // верховой серебристый волк в северной половине загона (corral x 64.25…75.25, z 28.5…42.5); неприкасаемый; расстояние между центрами ≥ 7 м, блуждание ≤ 1.8 м   // тест кошачьего рига: снежный леопард в загоне конюшни (тигр sabertooth снят, файлы остались)
+            { id: 'runeLands.chestnut_horse_1', type: 'chestnut_horse', x: 94.0, z: 35.5, r: -Math.PI / 2, passive: true, wanderRadius: 2.2 },   // гнедой скакун в новом загоне у казармы: неприкасаемый, неспешно ходит в центре загона
             // крыс нет (убраны); моб на полу подвала задаётся под:'oldCellar' (этажи не смешиваются)
             // Танцовщицы таверны «Рунный Кубок» (таверна x28 z−15.8: сцена x30…36, z−15.8…−11.8, пол +0.85; танцпол x28.5…37.1, z−10.7…−6.9, пол +0.4). Элиты 20 ур., в бою — бокс
             { id: 'runeLands.dancer1', type: 'midnight_dancer',  level: 20, rank: 'elite', x: 31.6, z: -13.6, r: 0, floorDy: 0.85 },   // Элиара

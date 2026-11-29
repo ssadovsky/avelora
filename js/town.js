@@ -287,10 +287,9 @@
         const hw = W / 2, hd = D / 2, g = G / 2;
         const rects = [];
         const rect = (x0, x1, z0, z1) => rects.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) });
-        const OAK = [1.14, 0.96, 0.78];
         const IRON = 0.52;
         const BLUE_ROOF = [0.22, 0.42, 0.92];
-        const bm = (cx, cy, cz, sx, sy, sz, t, o) => B.box('mbeam', cx, cy, cz, sx, sy, sz, Object.assign({ uv: 1.36, t: t || OAK, vert: sy > sx && sy > sz, bottom: true }, o || {}));
+        const bm = (cx, cy, cz, sx, sy, sz, row, o) => B.box('cbeam', cx, cy, cz, sx, sy, sz, Object.assign({ atlas: { row: row !== undefined ? row : 2, ax: sy > sx && sy > sz ? 1 : (sz > sx ? 2 : 0), beam: true }, t: 1.05, bottom: true }, o || {}));
 
         // Каменный столб с цоколем, кованым поясом, карнизом и 4-скатной пирамидкой (материалы домов: mstone + mplinth)
         const pillar = (x, z, big) => {
@@ -326,14 +325,9 @@
                     B.box('mplinth', 0, 0.07, 0, span + 0.1, 0.24, 0.48, { uv: 0.45, t: 1.04, bottom: true });
                     B.box('mstone', 0, 0.35, 0, span + 0.06, 0.32, 0.40, { uv: 1.15, t: 1.08, bottom: true });
                     B.box('mplinth', 0, 0.54, 0, span + 0.08, 0.07, 0.46, { uv: 0.45, t: 1.08, bottom: true });
-                    // нижняя и верхняя дубовые балки (mbeam, волокна вдоль длины)
-                    bm(0, 0.69, 0, span + 0.08, 0.14, 0.16);
-                    bm(0, 1.44, 0, span + 0.08, 0.16, 0.18);
-                    // кованые стяжки у столбов и по центру
-                    for (const sx of [-span * 0.44, 0, span * 0.44]) {
-                        B.box('dark', sx, 1.44, 0, 0.08, 0.18, 0.21, { t: IRON, bottom: true });
-                        B.box('dark', sx, 0.69, 0, 0.08, 0.16, 0.19, { t: IRON, bottom: true });
-                    }
+                    // нижняя (со скобами, row 1) и верхняя (со стяжками по краям, row 0) дубовые балки
+                    bm(0, 0.69, 0, span + 0.08, 0.14, 0.16, 1);
+                    bm(0, 1.44, 0, span + 0.08, 0.16, 0.18, 0);
                     // кованые вертикальные прутья решётки + перемычка
                     const bars = Math.max(3, Math.floor(span / 0.32));
                     for (let k = 1; k < bars; k++) {
@@ -361,18 +355,25 @@
                 for (let i = 0; i < planks; i++) {
                     const lx = sideSign * (pw * (i + 0.5));
                     const archH = 1.38 + Math.sin((i + 0.5) / planks * Math.PI) * 0.22;
-                    bm(lx, archH / 2 + 0.08, 0, pw - 0.015, archH, 0.09);
+                    bm(lx, archH / 2 + 0.08, 0, pw - 0.015, archH, 0.09, 2 + (i % 3));
                 }
                 for (const hy of [0.42, 1.15]) {
-                    B.box('dark', sideSign * leafW * 0.45, hy, 0, leafW * 0.88, 0.08, 0.12, { t: IRON, bottom: true });
+                    bm(sideSign * leafW * 0.48, hy, 0, leafW * 0.92, 0.14, 0.11, 5);
+                    B.box('dark', 0, hy, 0, 0.12, 0.12, 0.14, { t: IRON, bottom: true });   // кованый шарнир петли у столба
                 }
                 B.box('dark', sideSign * (leafW - 0.24), 0.88, 0.08, 0.13, 0.13, 0.04, { t: IRON, bottom: true });
                 B.box('dark', sideSign * (leafW - 0.24), 0.88, -0.08, 0.13, 0.13, 0.04, { t: IRON, bottom: true });
             });
+            // коллизия по всей длине открытой створки (перекрывающиеся квадраты вдоль угла yaw)
+            const cs = Math.cos(yaw), sn = Math.sin(yaw);
+            for (let d = 0.15; d <= leafW + 0.05; d += 0.25) {
+                const cx = sideSign * d * cs + px, cz = -sideSign * d * sn + pz;
+                rect(cx - 0.16, cx + 0.16, cz - 0.16, cz + 0.16);
+            }
         };
-        // распахнуты настежь внутрь, ровно вдоль передней стены забора
-        gateLeaf(-g - 0.38, hd - 0.28, 1, Math.PI);
-        gateLeaf(g + 0.38, hd - 0.28, -1, -Math.PI);
+        // петли закреплены на внутренних гранях приворотных столбов, створки распахнуты внутрь под ~152° (вдоль забора, проём полностью свободен)
+        gateLeaf(-g + 0.40, hd - 0.34, 1, 2.65);
+        gateLeaf(g - 0.40, hd - 0.34, -1, -2.65);
 
         // Навес от дождя у задней стены (дубовые столбы + синяя черепица + фронтоны строго в системе навеса)
         const shW = 5.4, shD = 3.2, shX = 0, shZ = -hd + 2.3, shH = 2.45;
@@ -396,16 +397,9 @@
         bm(shX, rYR + 0.07, shZ, shW + 0.88, 0.14, 0.22);
         // Фронтоны внутри frame(shX, shZ), чтобы не улетали в z = 0
         B.frame({ x: shX, z: shZ, yaw: 0 }, () => {
-            B.prism('mbeam', 'x', -shW / 2 + 0.28, shH + 0.24, shD / 2 - 0.05, (shD / 2 - 0.05) * Math.tan(ra), 0.16, { uv: 1.36, t: OAK });
-            B.prism('mbeam', 'x', shW / 2 - 0.28, shH + 0.24, shD / 2 - 0.05, (shD / 2 - 0.05) * Math.tan(ra), 0.16, { uv: 1.36, t: OAK });
+            B.prism('mbeam', 'x', -shW / 2 + 0.28, shH + 0.24, shD / 2 - 0.05, (shD / 2 - 0.05) * Math.tan(ra), 0.16, { uv: 1.36, t: [1.14, 0.96, 0.78] });
+            B.prism('mbeam', 'x', shW / 2 - 0.28, shH + 0.24, shD / 2 - 0.05, (shD / 2 - 0.05) * Math.tan(ra), 0.16, { uv: 1.36, t: [1.14, 0.96, 0.78] });
         });
-
-        // Поилка-корыто с водой у левой стенки (наборная из mbeam + вода)
-        const trX = -hw + 2.2, trZ = -1.0;
-        bm(trX, 0.34, trZ, 0.95, 0.46, 2.3);
-        B.box('glass', trX, 0.56, trZ, 0.75, 0.05, 2.08, { t: [0.45, 0.75, 1.0] });
-        for (const sz of [-0.95, 0, 0.95]) B.box('dark', trX, 0.34, trZ + sz, 1.0, 0.48, 0.06, { t: IRON, bottom: true });
-        rect(trX - 0.55, trX + 0.55, trZ - 1.2, trZ + 1.2);
 
         return { rects, platform: null, w: W, d: D, h: 3.6 };
     }
@@ -591,6 +585,8 @@
         M.plank = pp ? std(pp, null, { roughness: 0.92 }) : M.wood;   // доски настила порта (текстура с лавочки таверны)
         const dp = imgTex('deckPlanks', 0, true);
         M.dplank = dp ? std(dp, null, { roughness: 0.93 }) : M.plank;   // атлас досок настила пирсов/мостков (6 досок, box(..., { atlas: { row } }))
+        const cb = imgTex('corralBeams', 0, true);
+        M.cbeam = cb ? std(cb, null, { roughness: 0.85 }) : M.mbeam;    // атлас дубовых брусьев/досок нового загона (corral_beams.jpg)
         M.vshingle = vs ? std(vs, null, { roughness: 0.9 }) : M.slate;
         M.vdoor = vd ? new THREE.MeshStandardMaterial({ map: vd, roughness: 0.8, metalness: 0, vertexColors: true, emissive: 0x2a1806, emissiveMap: vd, emissiveIntensity: 0.2 }) : M.wood;
         M.vwin = vw ? new THREE.MeshStandardMaterial({ map: vw, roughness: 0.8, metalness: 0, vertexColors: true, emissive: 0x3a2508, emissiveMap: vw, emissiveIntensity: 0.35 }) : M.glass;
@@ -682,9 +678,11 @@
                     const lx = s[0] * hx, ly = s[1] * hy, lz = s[2] * hz, loc = [lx, ly, lz];
                     let u = ((c3[F.u[0]] + loc[F.u[0]]) * F.u[1]) * us + ox, v = ((c3[F.w[0]] + loc[F.w[0]]) * F.w[1]) * us + oy;
                     if (o.vert && !F.top && !F.bottom) { const t = u; u = v - oy + ox; v = t - ox + oy; }   // вертикальный брус: узор вдоль стойки (по u идёт высота)
-                    if (o.atlas) {   // одна доска атласа (deckPlanks) целиком на коробку: u — вдоль X (длина доски), v — строка атласа
-                        const A = o.atlas, L = A.ax === 2 ? 2 : 0, C = 2 - L, t3 = [(s[0] + 1) / 2, (s[1] + 1) / 2, (s[2] + 1) / 2];
-                        let U = t3[L], V = F.n[C] ? t3[1] * 0.08 + (F.n[C] > 0 ? 0.92 : 0) : t3[C];   // верх/низ и торцы — вся строка, длинные бока — край строки
+                    if (o.atlas) {   // одна доска/брус атласа целиком на коробку: u — вдоль длины, v — строка атласа
+                        const A = o.atlas, L = A.ax === 2 ? 2 : A.ax === 1 ? 1 : 0, t3 = [(s[0] + 1) / 2, (s[1] + 1) / 2, (s[2] + 1) / 2];
+                        const C = L === 1 ? (F.n[0] ? 2 : 0) : 2 - L;
+                        let U = t3[L], V = L === 1 ? t3[C] : (F.n[C] ? t3[1] * 0.08 + (F.n[C] > 0 ? 0.92 : 0) : t3[C]);
+                        if (A.beam) { const N = F.n[0] ? 0 : F.n[1] ? 1 : 2, CB = [1, 0, 2].find(q => q !== L && q !== N); V = t3[CB]; }   // объёмный брус: вся строка на каждой длинной грани
                         if (A.fu) U = 1 - U; if (A.fv) V = 1 - V;
                         u = 0.002 + U * 0.996; v = 1 - (A.row * DECK_ATLAS.row + DECK_ATLAS.pad + V * (DECK_ATLAS.row - 2 * DECK_ATLAS.pad)) / DECK_ATLAS.h;
                     }

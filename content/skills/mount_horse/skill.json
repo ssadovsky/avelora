@@ -1,0 +1,30 @@
+{
+  "id": "mount_horse",
+  "name": "Призыв гнедого скакуна",
+  "description": "Призывает гнедого скакуна в синем седле, увеличивая скорость бега до 8.0 м/с. Получение урона или использование боевых способностей спешивают вас.",
+  "type": "mount",
+  "category": "mounts",
+  "mountCreature": "chestnut_horse",
+  "mountScale": 1.35,
+  "seatBones": [
+    "hips",
+    "spine_02",
+    "spine2",
+    "spine_04"
+  ],
+  "rideHeight": 0.78,
+  "seatForward": 0.14,
+  "speedBonus": 3.2,
+  "mountedText": "Верхом на гнедом скакуне!",
+  "cooldown": 2,
+  "castTime": 1.0,
+  "requiresLevel": 1,
+  "price": 150,
+  "riderFollow": 0.55,
+  "seatSmooth": 8,
+  "clipSpeeds": {
+    "Walk": 1.2,
+    "Trot": 4.2,
+    "Run": 8.2
+  }
+}

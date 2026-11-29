@@ -190,7 +190,7 @@
                 const actions = {};
                 if (tpl.clips.length) {
                     mixer = new THREE.AnimationMixer(model);
-                    ['Idle', 'Run', 'Walk'].forEach(name => {
+                    ['Idle', 'Run', 'Walk', 'Trot'].forEach(name => {
                         const clip = findClip(tpl.clips, name);
                         if (!clip) return;
                         const act = mixer.clipAction(clip);
@@ -351,17 +351,45 @@
             // Align mount body to terrain slope (tilt pitch & roll)
             this.alignMountToTerrain(m, delta);
 
-            // Animation state: Run when moving, Idle when stopped
-            const targetAnim = c.isMoving ? 'Run' : 'Idle';
+            // Animation state. Mounts with `clipSpeeds` ({Walk, Trot, Run} = world m/s of each clip at timeScale 1)
+            // pick the gait by the rider's real ground speed and stretch the clip to that speed, so the hooves
+            // do not skate. Other mounts (wolf, sabertooth): Run when moving, Idle when stopped.
+            const cs = m.def.clipSpeeds;
+            let targetAnim, gaitScale = 1;
+            if (cs && c.isMoving) {
+                const inst = (m.lastX !== undefined && delta > 1e-4)
+                    ? Math.hypot(c.position.x - m.lastX, c.position.z - m.lastZ) / delta : (c.moveSpeed || cs.Run);
+                if (!m.wasMoving) m.speedEma = c.moveSpeed || inst;   // start: full speed at once, no walk->trot->run flicker
+                m.speedEma += (inst - m.speedEma) * Math.min(1, delta * 8);
+                const sp = m.speedEma;
+                const names = ['Walk', 'Trot', 'Run'].filter(n => cs[n] && m.actions[n]);
+                // gait borders between neighbouring clip speeds (geometric mean), +-12% hysteresis around the current gait
+                let idx = names.indexOf(m.currentAnim);
+                if (idx < 0) { idx = 0; while (idx + 1 < names.length && sp > Math.sqrt(cs[names[idx]] * cs[names[idx + 1]])) idx++; }
+                else {
+                    while (idx + 1 < names.length && sp > Math.sqrt(cs[names[idx]] * cs[names[idx + 1]]) * 1.12) idx++;
+                    while (idx > 0 && sp < Math.sqrt(cs[names[idx - 1]] * cs[names[idx]]) * 0.88) idx--;
+                }
+                targetAnim = names[idx] || 'Run';
+                gaitScale = Math.max(0.5, Math.min(1.8, sp / (cs[targetAnim] || sp)));
+                c.mountGaitLean = targetAnim === 'Walk' ? 0.15 : (targetAnim === 'Trot' ? 0.55 : 1);
+            } else {
+                targetAnim = c.isMoving ? 'Run' : 'Idle';
+                c.mountGaitLean = undefined;
+            }
+            m.wasMoving = !!c.isMoving;
+            m.lastX = c.position.x; m.lastZ = c.position.z;
             if (m.currentAnim !== targetAnim && m.actions[targetAnim]) {
                 const prev = m.actions[m.currentAnim];
                 const next = m.actions[targetAnim];
-                if (prev) prev.fadeOut(0.18);
-                if (next) next.reset().fadeIn(0.18).play();
+                const fade = (cs && m.currentAnim !== 'Idle' && targetAnim !== 'Idle') ? 0.25 : 0.18;
+                if (prev) prev.fadeOut(fade);
+                if (next) next.reset().fadeIn(fade).play();
                 m.currentAnim = targetAnim;
             }
             if (m.mixer) {
-                m.mixer.timeScale = m.currentAnim === 'Run' ? (m.def.runAnimSpeed || 1.15) : 1.0;
+                m.mixer.timeScale = cs ? (m.currentAnim === 'Idle' ? 1.0 : gaitScale)
+                    : (m.currentAnim === 'Run' ? (m.def.runAnimSpeed || 1.15) : 1.0);
                 m.mixer.update(delta);
             }
 
