@@ -252,12 +252,11 @@
     function buildCorral(B, cfg) {
         const W = cfg.W || 14, D = cfg.D || 11, G = cfg.gate || 3.6, STEP = cfg.step || 2.4, H = 1.45;
         const rects = [];
-        let bi = 0;                                                   // строка атласа брусьев (beamAtlas, Meshy-домик): по кругу, без лишних B.rnd()
-        const bm = (cx, cy, cz, sx, sy, sz, ax, t, o) => B.box('dbeam', cx, cy, cz, sx, sy, sz, Object.assign({ atlas: { row: (bi++ * 5 + 2) % 6, ax, beam: true, fu: bi % 3 === 0 }, t }, o || {}));
+        const bm = (cx, cy, cz, sx, sy, sz, t, o) => B.box('mbeam', cx, cy, cz, sx, sy, sz, Object.assign({ uv: 1.36, t, vert: sy > sx && sy > sz && !(o && o.ry) }, o || {}));   // брус домов и часовни (mbeam)
         const post = (x, z, h, s) => {
             const lean = (B.rnd() - 0.5) * 0.05;
-            bm(x, h / 2 - 0.15, z, s, h + 0.3, s, 1, 0.8, { jit: 0.15, rz: lean, rx: (B.rnd() - 0.5) * 0.04 });
-            bm(x, h + 0.06, z, s + 0.08, 0.1, s + 0.08, 0, 0.9, { jit: 0.1 });        // шапка столба
+            bm(x, h / 2 - 0.15, z, s, h + 0.3, s, 1.0, { jit: 0.15, rz: lean, rx: (B.rnd() - 0.5) * 0.04 });
+            bm(x, h + 0.06, z, s + 0.08, 0.1, s + 0.08, 1.05, { jit: 0.1 });        // шапка столба
         };
         // одна сторона ограды от (x0,z0) до (x1,z1): столбы через ~STEP, три жерди с лёгким прогибом
         const side = (x0, z0, x1, z1) => {
@@ -267,7 +266,7 @@
                 const ax = x0 + (x1 - x0) * i / n, az = z0 + (z1 - z0) * i / n, bx = x0 + (x1 - x0) * (i + 1) / n, bz = z0 + (z1 - z0) * (i + 1) / n;
                 for (const y of [0.42, 0.82, 1.22]) {
                     const sag = (B.rnd() - 0.5) * 0.06;
-                    bm((ax + bx) / 2, y + sag, (az + bz) / 2, L / n + 0.12, 0.13, 0.1, 0, 0.92, { jit: 0.18, ry: -ang, rz: (B.rnd() - 0.5) * 0.03 });
+                    bm((ax + bx) / 2, y + sag, (az + bz) / 2, L / n + 0.12, 0.13, 0.1, 1.0, { jit: 0.18, ry: -ang, rz: (B.rnd() - 0.5) * 0.03 });
                 }
             }
             const th = 0.25;   // непроходимая полоса вдоль ограды
@@ -460,8 +459,6 @@
         const pp = imgTex('portPlank');
         M.plank = pp ? std(pp, null, { roughness: 0.92 }) : M.wood;   // доски настила порта (текстура с лавочки таверны)
         const dp = imgTex('deckPlanks', 0, true);
-        const db = imgTex('beamAtlas', 0, true);
-        M.dbeam = db ? std(db, null, { roughness: 0.88 }) : M.wood;   // атлас 6 брусьев с Meshy-домика stone_cottage (ограждения таверны и загона), раскладка как у deckPlanks
         M.dplank = dp ? std(dp, null, { roughness: 0.93 }) : M.plank;   // атлас досок настила пирсов/мостков (6 досок, box(..., { atlas: { row } }))
         M.vshingle = vs ? std(vs, null, { roughness: 0.9 }) : M.slate;
         M.vdoor = vd ? new THREE.MeshStandardMaterial({ map: vd, roughness: 0.8, metalness: 0, vertexColors: true, emissive: 0x2a1806, emissiveMap: vd, emissiveIntensity: 0.2 }) : M.wood;
@@ -555,10 +552,8 @@
                     let u = ((c3[F.u[0]] + loc[F.u[0]]) * F.u[1]) * us + ox, v = ((c3[F.w[0]] + loc[F.w[0]]) * F.w[1]) * us + oy;
                     if (o.vert && !F.top && !F.bottom) { const t = u; u = v - oy + ox; v = t - ox + oy; }   // вертикальный брус: узор вдоль стойки (по u идёт высота)
                     if (o.atlas) {   // одна доска атласа (deckPlanks) целиком на коробку: u — вдоль X (длина доски), v — строка атласа
-                        const A = o.atlas, L = A.ax === 2 ? 2 : A.ax === 1 ? 1 : 0, t3 = [(s[0] + 1) / 2, (s[1] + 1) / 2, (s[2] + 1) / 2];
-                        const C = L === 1 ? (F.n[0] ? 2 : 0) : 2 - L;   // ax 1 — стойка: узор вдоль высоты, поперёк — по горизонтальной оси грани
-                        let U = t3[L], V = L === 1 ? t3[C] : (F.n[C] ? t3[1] * 0.08 + (F.n[C] > 0 ? 0.92 : 0) : t3[C]);
-                        if (A.beam) { const N = F.n[0] ? 0 : F.n[1] ? 1 : 2, CB = [1, 0, 2].find(q => q !== L && q !== N); V = t3[CB]; }   // брус (ограждения): на каждой грани строка атласа целиком поперёк бруса   // верх/низ и торцы — вся строка, длинные бока — край строки
+                        const A = o.atlas, L = A.ax === 2 ? 2 : 0, C = 2 - L, t3 = [(s[0] + 1) / 2, (s[1] + 1) / 2, (s[2] + 1) / 2];
+                        let U = t3[L], V = F.n[C] ? t3[1] * 0.08 + (F.n[C] > 0 ? 0.92 : 0) : t3[C];   // верх/низ и торцы — вся строка, длинные бока — край строки
                         if (A.fu) U = 1 - U; if (A.fv) V = 1 - V;
                         u = 0.002 + U * 0.996; v = 1 - (A.row * DECK_ATLAS.row + DECK_ATLAS.pad + V * (DECK_ATLAS.row - 2 * DECK_ATLAS.pad)) / DECK_ATLAS.h;
                     }
@@ -1551,19 +1546,18 @@
         }
 
         // ---------------------------------------------------------------- перила, фонарные столбы, гирлянды
-        let bi = 0;                                                       // номер строки атласа брусьев: по кругу, без B.rnd() (последовательность случайных не сдвигается)
-        const bm = (cx, cy, cz, sx, sy, sz, ax, t) => B.box('dbeam', cx, cy, cz, sx, sy, sz, { atlas: { row: (bi++ * 5 + 1) % 6, ax, beam: true, fu: bi % 3 === 0 }, t });   // брус атласа beamAtlas (Meshy-домик): ax — вдоль какой оси волокна
+        const bm = (cx, cy, cz, sx, sy, sz, t) => B.box('mbeam', cx, cy, cz, sx, sy, sz, { uv: 1.36, t, vert: sy > sx && sy > sz });   // тот же брус, что у домов и часовни (mbeam, Meshy-коттедж)
         const rail = (x0, z0, x1, z1) => {
             const alongX = Math.abs(z1 - z0) < 1e-6, len = alongX ? Math.abs(x1 - x0) : Math.abs(z1 - z0), n = Math.max(1, Math.round(len / 3));
-            const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ax = alongX ? 0 : 2;
-            bm(cx, y0 + 1.0, cz, alongX ? len : 0.16, 0.1, alongX ? 0.16 : len, ax, 0.9);
-            bm(cx, y0 + 0.42, cz, alongX ? len : 0.08, 0.07, alongX ? 0.08 : len, ax, 0.82);
+            const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+            bm(cx, y0 + 1.0, cz, alongX ? len : 0.16, 0.1, alongX ? 0.16 : len, 1.0);
+            bm(cx, y0 + 0.42, cz, alongX ? len : 0.08, 0.07, alongX ? 0.08 : len, 0.95);
             const nb = Math.max(2, Math.round(len / 0.55));
-            for (let i = 1; i < nb; i++) { const t = i / nb; bm(x0 + (x1 - x0) * t, y0 + 0.48, z0 + (z1 - z0) * t, 0.06, 0.95, 0.06, 1, 0.85); }
+            for (let i = 1; i < nb; i++) { const t = i / nb; bm(x0 + (x1 - x0) * t, y0 + 0.48, z0 + (z1 - z0) * t, 0.06, 0.95, 0.06, 0.95); }
             for (let i = 0; i <= n; i++) {
                 const t = i / n, px = x0 + (x1 - x0) * t, pz = z0 + (z1 - z0) * t;
-                bm(px, y0 + 0.57, pz, 0.18, 1.14, 0.18, 1, 0.8);
-                bm(px, y0 + 1.17, pz, 0.26, 0.06, 0.26, 0, 0.75);
+                bm(px, y0 + 0.57, pz, 0.18, 1.14, 0.18, 1.0);
+                bm(px, y0 + 1.17, pz, 0.26, 0.06, 0.26, 1.0);
             }
         };
         const RX = DX - 0.2, RF = ZF - 0.2, RB = ZB + 0.2;
@@ -1575,8 +1569,8 @@
         rect(HW, DX, ZB, ZB + 0.45); rect(-DX, -HW, ZB, ZB + 0.45);
 
         const lamp = (x, z) => {
-            bm(x, y0 + 1.7, z, 0.2, 3.4, 0.2, 1, 0.78);
-            bm(x, y0 + 3.45, z, 0.32, 0.1, 0.32, 0, 0.72);
+            bm(x, y0 + 1.7, z, 0.2, 3.4, 0.2, 0.95);
+            bm(x, y0 + 3.45, z, 0.32, 0.1, 0.32, 0.95);
             B.box('dark', x, y0 + 3.22, z + 0.0, 0.34, 0.05, 0.34, {});
             B.box('flame', x, y0 + 3.0, z, 0.22, 0.34, 0.22, {});
             rect(x - 0.25, x + 0.25, z - 0.25, z + 0.25);
