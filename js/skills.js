@@ -1342,7 +1342,7 @@
                 if (dealt > 0) {
                     if (def.stun) cr.stun(aliveTgt, def.stun);
                     if (def.knockback) cr.knockback(aliveTgt, tx, tz, def.knockback);
-                    if (def.slow) cr.slow(aliveTgt, def.slow);
+                    if (def.slow) cr.slow(aliveTgt, def.slow, def.damage && def.damage.type === 'ice' ? 'ice' : (def.id === 'crippling_shot' ? 'wound' : null));
                 }
                 if (def.id === 'spark' && g.state && g.state.setQuestFlag) {
                     g.state.setQuestFlag('spark_hit_creature', true);
@@ -1708,7 +1708,8 @@
                     skillId: def.id,
                     point: { x: p.pos.x, y: p.pos.y, z: p.pos.z },
                     radius: (def.vfx && def.vfx.impactRadius) || 1,
-                    damage: dmg, amount, knockback: def.knockback || null, slow: def.slow || null
+                    damage: dmg, amount, knockback: def.knockback || null,
+                    slow: def.slow || null, slowFx: def.damage && def.damage.type === 'ice' ? 'ice' : (def.id === 'crippling_shot' ? 'wound' : null)
                 }
             }));
             if (def && def.id === 'spark') {

@@ -424,7 +424,7 @@
                 timer: 0, goal: { x: sp.x, z: sp.z }, path: null, pathIdx: 0, lastPath: -99, losT: 0, los: false,
                 pathGoal: { x: NaN, z: NaN },
                 attackT: -1, attackHitDone: false, nextAttack: 0, attackDur: 0.6, hitAt: 0.3,
-                staggerT: 0, slowT: 0, slowF: 1, iceOn: false, stunT: 0, stunOn: false, lastHitClip: -99, flashT: 0, lastDamaged: -99, aggro: false,
+                staggerT: 0, slowT: 0, slowF: 1, slowFx: null, iceOn: false, _iceFx: null, stunT: 0, stunOn: false, _stunFx: null, _woundFx: null, lastHitClip: -99, flashT: 0, lastDamaged: -99, aggro: false,
                 deadT: 0, growT: 0, speed: 0, moveAnim: 0,
                 hpEl: null, hpFill: null, hpShown: false, hpFrac: -1
             };
@@ -540,9 +540,12 @@
                         m.map = tpl.customMap;
                         m.needsUpdate = true;
                     }
+                    if (m.color) m.userData.baseColor = m.color.clone();
                     if (m.emissive) {
                         m.userData.baseEmissive = m.emissive.clone();
                         m.userData.baseEmissiveIntensity = m.emissiveIntensity;
+                        rec.materials.push(m);
+                    } else if (m.color) {
                         rec.materials.push(m);
                     }
                 });
@@ -601,7 +604,7 @@
                 rec.hoverT = Math.random() * Math.PI * 2;
                 rec.state = 'idle';
                 rec.timer = 1 + Math.random() * 3;
-                rec.aggro = false; rec.attackT = -1; rec.staggerT = 0; rec.flashT = 0; rec.path = null; rec.slowT = 0; rec.iceOn = false; rec.stunT = 0; rec.stunOn = false;
+                rec.aggro = false; rec.attackT = -1; rec.staggerT = 0; rec.flashT = 0; rec.path = null; rec.slowT = 0; rec.slowFx = null; rec.iceOn = false; rec.stunT = 0; rec.stunOn = false;
                 rec.deadT = 0; rec.lastDamaged = -99;
                 rec.growT = grow ? 0 : SPAWN_GROW;
                 group.position.set(rec.x, rec.y, rec.z);
@@ -651,6 +654,16 @@
                 if (i >= 0) this.proxies.splice(i, 1);
             }
             if (rec.mixer) { rec.mixer.stopAllAction(); rec.mixer.uncacheRoot(rec.model); }
+            if (rec._iceFx) {
+                if (rec._iceFx.snowGeo) rec._iceFx.snowGeo.dispose();
+                rec._iceFx = null;
+            }
+            if (rec._stunFx) { rec._stunFx = null; }
+            if (rec._woundFx) {
+                if (rec._woundFx.splatGeo) rec._woundFx.splatGeo.dispose();
+                if (rec._woundFx.dropGeo)  rec._woundFx.dropGeo.dispose();
+                rec._woundFx = null;
+            }
             if (rec.group && rec.group.parent) rec.group.parent.remove(rec.group);
             rec.materials.forEach(m => m.dispose());
             if (rec.model) rec.model.traverse(o => {
@@ -916,6 +929,7 @@
                     const k = rec.flashT / HIT_FLASH;
                     for (let j = 0; j < rec.materials.length; j++) {
                         const m = rec.materials[j];
+                        if (!m.emissive || !m.userData.baseEmissive) continue;
                         m.emissive.copy(m.userData.baseEmissive).lerp(AveloraCreatures.FLASH_COLOR, k);
                         m.emissiveIntensity = Math.max(m.userData.baseEmissiveIntensity, k * 1.4);
                     }
@@ -924,37 +938,82 @@
                 // Эффект оглушения (стан) или замедления (вспышка попадания сильнее и перекрывает его)
                 if (rec.flashT <= 0) {
                     if (rec.stunT > 0) {
-                        const pulse = 0.65 + 0.35 * Math.sin(this.game.gameTime * 24);
-                        const k = Math.min(1, rec.stunT / 0.5) * 0.8 * pulse;
+                        // Лёгкий жёлтый emissive-пульс — только намёк, тело читается
+                        const pulse = 0.5 + 0.5 * Math.sin(this.game.gameTime * 18);
+                        const k = Math.min(1, rec.stunT / 0.5) * 0.28 * pulse;
                         for (let j = 0; j < rec.materials.length; j++) {
                             const m = rec.materials[j];
+                            if (!m.emissive || !m.userData.baseEmissive) continue;
                             m.emissive.copy(m.userData.baseEmissive).lerp(AveloraCreatures.STUN_COLOR, k);
-                            m.emissiveIntensity = Math.max(m.userData.baseEmissiveIntensity, k * 1.5);
+                            m.emissiveIntensity = Math.max(m.userData.baseEmissiveIntensity, k * 0.6);
                         }
                         rec.stunOn = true;
                     } else if (rec.stunOn) {
                         for (let j = 0; j < rec.materials.length; j++) {
                             const m = rec.materials[j];
+                            if (!m.emissive || !m.userData.baseEmissive) continue;
                             m.emissive.copy(m.userData.baseEmissive);
                             m.emissiveIntensity = m.userData.baseEmissiveIntensity;
                         }
                         rec.stunOn = false;
-                    } else if (rec.slowT > 0) {
-                        const k = Math.min(1, rec.slowT / 0.6) * 0.6;
-                        for (let j = 0; j < rec.materials.length; j++) {
-                            const m = rec.materials[j];
-                            m.emissive.copy(m.userData.baseEmissive).lerp(AveloraCreatures.ICE_COLOR, k);
-                            m.emissiveIntensity = Math.max(m.userData.baseEmissiveIntensity, k * 1.1);
+                    } else if (rec.slowT > 0 && rec.state !== 'dead') {
+                        if (rec.slowFx === 'ice') {
+                            const k = Math.min(1, rec.slowT / 0.45) * 0.22;
+                            for (let j = 0; j < rec.materials.length; j++) {
+                                const m = rec.materials[j];
+                                if (m.userData.baseColor && m.color) m.color.copy(m.userData.baseColor).lerp(AveloraCreatures.ICE_TINT, k);
+                                if (m.emissive && m.userData.baseEmissive) {
+                                    m.emissive.copy(m.userData.baseEmissive);
+                                    m.emissiveIntensity = m.userData.baseEmissiveIntensity;
+                                }
+                            }
+                        } else if (rec.slowFx === 'wound') {
+                            // Лёгкий тёмно-красный emissive-пульс — намёк на ранение, тело читается
+                            const pulse = 0.72 + 0.28 * Math.sin(this.game.gameTime * 5.5);
+                            const k = Math.min(1, rec.slowT / 0.4) * 0.17 * pulse;
+                            for (let j = 0; j < rec.materials.length; j++) {
+                                const m = rec.materials[j];
+                                if (!m.emissive || !m.userData.baseEmissive) continue;
+                                m.emissive.copy(m.userData.baseEmissive).lerp(AveloraCreatures.WOUND_COLOR, k);
+                                m.emissiveIntensity = Math.max(m.userData.baseEmissiveIntensity, k * 0.45);
+                            }
+                        } else {
+                            const k = Math.min(1, rec.slowT / 0.6) * 0.6;
+                            for (let j = 0; j < rec.materials.length; j++) {
+                                const m = rec.materials[j];
+                                if (!m.emissive || !m.userData.baseEmissive) continue;
+                                m.emissive.copy(m.userData.baseEmissive).lerp(AveloraCreatures.ICE_COLOR, k);
+                                m.emissiveIntensity = Math.max(m.userData.baseEmissiveIntensity, k * 1.1);
+                            }
                         }
                         rec.iceOn = true;
                     } else if (rec.iceOn) {
                         for (let j = 0; j < rec.materials.length; j++) {
                             const m = rec.materials[j];
-                            m.emissive.copy(m.userData.baseEmissive);
-                            m.emissiveIntensity = m.userData.baseEmissiveIntensity;
+                            if (m.userData.baseColor && m.color) m.color.copy(m.userData.baseColor);
+                            if (m.emissive && m.userData.baseEmissive) {
+                                m.emissive.copy(m.userData.baseEmissive);
+                                m.emissiveIntensity = m.userData.baseEmissiveIntensity;
+                            }
                         }
                         rec.iceOn = false;
+                        rec.slowFx = null;
                     }
+                }
+
+                const iceActive = rec.slowT > 0 && rec.slowFx === 'ice' && rec.state !== 'dead';
+                if (iceActive || rec._iceFx) {
+                    this._updateIceFx(rec, delta, iceActive);
+                }
+
+                const stunActive = rec.stunT > 0 && rec.state !== 'dead';
+                if (stunActive || rec._stunFx) {
+                    this._updateStunFx(rec, delta, stunActive);
+                }
+
+                const woundActive = rec.slowT > 0 && rec.slowFx === 'wound' && rec.state !== 'dead';
+                if (woundActive || rec._woundFx) {
+                    this._updateWoundFx(rec, delta, woundActive);
                 }
 
                 const isVis = rec.group.visible;
@@ -1547,7 +1606,7 @@
          * Slow (skill.json `slow: {factor, duration}`): movement, attacks and animations run at `factor` (0.1..1) speed
          * for `duration` s. creature.json `slowResist` 0..1 weakens it (1 = immune). A stronger/longer slow is not overwritten by a weaker one.
          */
-        slow(rec, sl) {
+        slow(rec, sl, fx) {
             if (!sl || !this.isTargetable(rec)) return;
             const resist = Math.max(0, Math.min(1, rec.def.slowResist || 0));
             const f0 = Math.max(0.1, Math.min(1, sl.factor || 0.5));
@@ -1556,6 +1615,159 @@
             if (!(dur > 0) || f >= 0.999) return;
             rec.slowF = rec.slowT > 0 ? Math.min(rec.slowF, f) : f;
             rec.slowT = Math.max(rec.slowT, dur);
+            if (fx) rec.slowFx = fx;
+            else if (rec.slowT <= 0) rec.slowFx = null;
+        }
+
+        /** Общие геометрии и материалы для ледяного эффекта (создаются лениво 1 раз). */
+        _ensureIceRes() {
+            if (this._iceRes) return this._iceRes;
+            const ringGeo = new THREE.CircleGeometry(1.18, 12);
+            ringGeo.rotateX(-Math.PI / 2);
+            const ringMat = new THREE.MeshBasicMaterial({
+                color: 0xaee8ff, transparent: true, opacity: 0.34, depthWrite: false
+            });
+
+            // Корона из 7 гранёных ледяных кристаллов в одной BufferGeometry (1 draw call)
+            const N = 7, SIDES = 5;
+            const pos = new Float32Array(N * SIDES * 9);
+            let p = 0;
+            for (let i = 0; i < N; i++) {
+                const a = (i / N) * Math.PI * 2 + (i % 2 ? 0.14 : -0.1);
+                const rad = 0.72 + (i % 3) * 0.11;
+                const cx = Math.cos(a) * rad, cz = Math.sin(a) * rad;
+                const h = 0.62 + ((i * 37) % 10) * 0.048;
+                const br = 0.14 + (i % 2) * 0.04;
+                const tilt = 0.22 + (i % 3) * 0.07;
+                const tx = cx + Math.cos(a) * h * tilt;
+                const tz = cz + Math.sin(a) * h * tilt;
+                for (let s = 0; s < SIDES; s++) {
+                    const a0 = a + (s / SIDES) * Math.PI * 2;
+                    const a1 = a + ((s + 1) / SIDES) * Math.PI * 2;
+                    const x0 = cx + Math.cos(a0) * br, z0 = cz + Math.sin(a0) * br;
+                    const x1 = cx + Math.cos(a1) * br, z1 = cz + Math.sin(a1) * br;
+                    pos[p++] = x0; pos[p++] = -0.04; pos[p++] = z0;
+                    pos[p++] = x1; pos[p++] = -0.04; pos[p++] = z1;
+                    pos[p++] = tx; pos[p++] = h;     pos[p++] = tz;
+                }
+            }
+            const crystalGeo = new THREE.BufferGeometry();
+            crystalGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            crystalGeo.computeVertexNormals();
+            const crystalMat = new THREE.MeshStandardMaterial({
+                color: 0x8be2ff, emissive: 0x164a66, emissiveIntensity: 0.22,
+                roughness: 0.18, metalness: 0.08, transparent: true, opacity: 0.74,
+                flatShading: true, depthWrite: false
+            });
+
+            // Процедурная текстура снежинки 32x32
+            const c = document.createElement('canvas');
+            c.width = c.height = 32;
+            const ctx = c.getContext('2d');
+            const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 14);
+            g.addColorStop(0, 'rgba(255,255,255,1)');
+            g.addColorStop(0.45, 'rgba(210,242,255,0.65)');
+            g.addColorStop(1, 'rgba(180,235,255,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 32, 32);
+            ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+            ctx.lineWidth = 1.6;
+            ctx.lineCap = 'round';
+            for (let k = 0; k < 3; k++) {
+                const ang = (k * Math.PI) / 3;
+                const dx = Math.cos(ang) * 11, dy = Math.sin(ang) * 11;
+                ctx.beginPath();
+                ctx.moveTo(16 - dx, 16 - dy);
+                ctx.lineTo(16 + dx, 16 + dy);
+                ctx.stroke();
+            }
+            const snowTex = new THREE.CanvasTexture(c);
+            const snowMat = new THREE.PointsMaterial({
+                map: snowTex, color: 0xdcf4ff, size: 0.16, sizeAttenuation: true,
+                transparent: true, opacity: 0.88, depthWrite: false
+            });
+
+            this._iceRes = { ringGeo, ringMat, crystalGeo, crystalMat, snowTex, snowMat };
+            return this._iceRes;
+        }
+
+        _ensureIceFx(rec) {
+            if (rec._iceFx) return rec._iceFx;
+            const res = this._ensureIceRes();
+            const group = new THREE.Group();
+            group.visible = false;
+
+            const ring = new THREE.Mesh(res.ringGeo, res.ringMat);
+            ring.position.y = 0.025;
+            ring.renderOrder = 2;
+            const crystals = new THREE.Mesh(res.crystalGeo, res.crystalMat);
+            crystals.renderOrder = 3;
+            group.add(ring);
+            group.add(crystals);
+
+            const COUNT = 9;
+            const snowPos = new Float32Array(COUNT * 3);
+            const snowData = [];
+            for (let i = 0; i < COUNT; i++) {
+                snowData.push({
+                    a: (i / COUNT) * Math.PI * 2 + Math.random() * 0.4,
+                    rad: 0.65 + (i % 3) * 0.22,
+                    y: (i / COUNT),
+                    vy: 0.35 + (i % 3) * 0.12,
+                    va: (i % 2 ? 1 : -1) * (1.1 + (i % 4) * 0.25)
+                });
+            }
+            const snowGeo = new THREE.BufferGeometry();
+            snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+            const points = new THREE.Points(snowGeo, res.snowMat);
+            points.frustumCulled = false;
+            points.renderOrder = 4;
+            group.add(points);
+
+            rec.group.add(group);
+            rec._iceFx = { group, ring, crystals, snowGeo, snowData, age: 0 };
+            return rec._iceFx;
+        }
+
+        _updateIceFx(rec, delta, active) {
+            if (!active) {
+                if (rec._iceFx && rec._iceFx.group.visible) {
+                    rec._iceFx.group.visible = false;
+                    rec._iceFx.age = 0;
+                }
+                return;
+            }
+            const fx = this._ensureIceFx(rec);
+            fx.group.visible = true;
+            // Кристаллы стоят в земле, а не вращаются вместе с разворотами моба
+            fx.group.rotation.y = -rec.yaw;
+            fx.age = Math.min(0.2, fx.age + delta);
+            const inK = fx.age / 0.2;
+            const outK = Math.min(1, rec.slowT / 0.35);
+            const k = Math.min(inK * (2 - inK), outK);
+
+            const r = Math.max(0.36, (rec.def.hitRadius || 0.45) * 1.05);
+            const h = Math.min(0.68, Math.max(0.26, (rec.height || 1.0) * 0.32));
+            const groundOffset = rec.def.flyHeight ? -rec.def.flyHeight : 0;
+            fx.ring.position.y = groundOffset + 0.025;
+            fx.crystals.position.y = groundOffset;
+            fx.ring.scale.setScalar(r * (0.45 + 0.55 * k));
+            fx.crystals.scale.set(r, h * Math.max(0.05, k), r);
+
+            if (!rec.group.visible) return;
+            const mh = Math.max(0.6, rec.height || 1.0);
+            const arr = fx.snowGeo.attributes.position.array;
+            for (let i = 0; i < fx.snowData.length; i++) {
+                const d = fx.snowData[i];
+                d.a += d.va * delta;
+                d.y -= d.vy * delta;
+                if (d.y < 0) d.y += 1;
+                const sr = r * d.rad;
+                arr[i * 3] = Math.cos(d.a) * sr;
+                arr[i * 3 + 1] = 0.08 + d.y * mh * 0.95;
+                arr[i * 3 + 2] = Math.sin(d.a) * sr;
+            }
+            fx.snowGeo.attributes.position.needsUpdate = true;
         }
 
         /**
@@ -1602,7 +1814,7 @@
                 if (d <= R && pt.y <= rec.y + rec.height + R) {
                     const dealt = this.damage(rec, detail.amount, 'spark');
                     if (dealt > 0 && detail.knockback) this.knockback(rec, pt.x, pt.z, detail.knockback);
-                    if (dealt > 0 && detail.slow) this.slow(rec, detail.slow);
+                    if (dealt > 0 && detail.slow) this.slow(rec, detail.slow, detail.slowFx || (detail.damage && detail.damage.type === 'ice' ? 'ice' : null));
                     if (dealt > 0 && detail.stun) this.stun(rec, detail.stun);
                     if (detail.skillId === 'spark') {
                         const st = this.state || (this.game && this.game.gameState);
@@ -1614,6 +1826,273 @@
                     }
                 }
             }
+        }
+
+        /** Общие геометрии и материалы для эффекта ранения crippling_shot (лениво, 1 раз). */
+        _ensureWoundRes() {
+            if (this._woundRes) return this._woundRes;
+
+            // Пятно крови на земле — градиентный круг
+            const splat = document.createElement('canvas');
+            splat.width = splat.height = 64;
+            const sc = splat.getContext('2d');
+            const sg = sc.createRadialGradient(32, 32, 0, 32, 32, 28);
+            sg.addColorStop(0,    'rgba(140,6,6,0.9)');
+            sg.addColorStop(0.4,  'rgba(100,3,3,0.6)');
+            sg.addColorStop(0.75, 'rgba(60,1,1,0.25)');
+            sg.addColorStop(1,    'rgba(30,0,0,0)');
+            sc.fillStyle = sg;
+            sc.beginPath(); sc.arc(32, 32, 28, 0, Math.PI * 2); sc.fill();
+            for (let i = 0; i < 6; i++) {
+                const a = (i / 6) * Math.PI * 2 + 0.4;
+                const rr = 12 + (i % 3) * 7;
+                const cx = 32 + Math.cos(a) * rr, cy = 32 + Math.sin(a) * rr;
+                const gr = sc.createRadialGradient(cx, cy, 0, cx, cy, 5 + (i % 2) * 3);
+                gr.addColorStop(0, 'rgba(120,4,4,0.65)');
+                gr.addColorStop(1, 'rgba(60,0,0,0)');
+                sc.fillStyle = gr;
+                sc.beginPath(); sc.arc(cx, cy, 5 + (i % 2) * 3, 0, Math.PI * 2); sc.fill();
+            }
+            const splatTex = new THREE.CanvasTexture(splat);
+            const splatMat = new THREE.MeshBasicMaterial({
+                map: splatTex, transparent: true, opacity: 0.8, depthWrite: false
+            });
+
+            // Текстура капли крови — ярче, заметнее
+            const dropTex = document.createElement('canvas');
+            dropTex.width = dropTex.height = 24;
+            const dc = dropTex.getContext('2d');
+            const dg = dc.createRadialGradient(12, 12, 0, 12, 12, 10);
+            dg.addColorStop(0,   'rgba(230,20,20,1)');
+            dg.addColorStop(0.4, 'rgba(160,8,8,0.8)');
+            dg.addColorStop(1,   'rgba(80,0,0,0)');
+            dc.fillStyle = dg;
+            dc.beginPath(); dc.arc(12, 12, 10, 0, Math.PI * 2); dc.fill();
+            const dropTex3 = new THREE.CanvasTexture(dropTex);
+            const dropMat = new THREE.PointsMaterial({
+                map: dropTex3, color: 0xff2020, size: 0.19, sizeAttenuation: true,
+                transparent: true, opacity: 0.92, depthWrite: false
+            });
+
+            this._woundRes = { splatTex, splatMat, dropTex3, dropMat };
+            return this._woundRes;
+        }
+
+        _ensureWoundFx(rec) {
+            if (rec._woundFx) return rec._woundFx;
+            const res = this._ensureWoundRes();
+            const group = new THREE.Group();
+            group.visible = false;
+
+            // Плоская текстура крови на земле — своя геометрия на каждого моба
+            const splatGeo = new THREE.PlaneGeometry(1, 1);
+            splatGeo.rotateX(-Math.PI / 2);
+            const splat = new THREE.Mesh(splatGeo, res.splatMat);
+            splat.position.y = 0.03;
+            splat.renderOrder = 2;
+            group.add(splat);
+
+            // Капли крови — PER-INSTANCE буфер позиций
+            const DROP_COUNT = 7;
+            const dropPos = new Float32Array(DROP_COUNT * 3);
+            const dropGeo = new THREE.BufferGeometry();
+            dropGeo.setAttribute('position', new THREE.BufferAttribute(dropPos, 3));
+            const drops = new THREE.Points(dropGeo, res.dropMat);
+            drops.frustumCulled = false;
+            drops.renderOrder = 3;
+            group.add(drops);
+
+            rec.group.add(group);
+
+            const dropData = [];
+            for (let i = 0; i < DROP_COUNT; i++) {
+                dropData.push({
+                    a:   (i / DROP_COUNT) * Math.PI * 2 + Math.random() * 0.6,
+                    rad: 0.2 + (i % 3) * 0.18,
+                    y:   Math.random(),
+                    vy:  0.22 + (i % 3) * 0.09
+                });
+            }
+            rec._woundFx = { group, splat, splatGeo, drops, dropGeo, dropData, age: 0 };
+            return rec._woundFx;
+        }
+
+        _updateWoundFx(rec, delta, active) {
+            if (!active) {
+                if (rec._woundFx && rec._woundFx.group.visible) {
+                    rec._woundFx.group.visible = false;
+                    rec._woundFx.age = 0;
+                }
+                return;
+            }
+            const fx = this._ensureWoundFx(rec);
+            fx.group.visible = true;
+            fx.group.rotation.y = -rec.yaw;
+
+            fx.age = Math.min(0.25, fx.age + delta);
+            const inK  = fx.age / 0.25;
+            const outK = Math.min(1, rec.slowT / 0.4);
+            const k    = Math.min(inK * (2 - inK), outK);
+
+            const r = Math.max(0.38, (rec.def.hitRadius || 0.45) * 1.3);
+            fx.splat.scale.setScalar(r * 2.6 * k);
+            // Для четвероногих подниmaем чуть выше — чтоб не уходила в землю
+            fx.splat.position.y = 0.03 + (rec.def.flyHeight || 0);
+
+            if (!rec.group.visible) return;
+            const mh = Math.max(0.45, rec.height || 1.0);
+            const posArr = fx.dropGeo.attributes.position.array;  // per-instance
+            for (let i = 0; i < fx.dropData.length; i++) {
+                const d = fx.dropData[i];
+                d.y -= d.vy * delta;
+                if (d.y < 0) d.y += 1;
+                const sr = r * d.rad * k;
+                posArr[i * 3]     = Math.cos(d.a) * sr;
+                posArr[i * 3 + 1] = 0.05 + d.y * mh * 0.6;
+                posArr[i * 3 + 2] = Math.sin(d.a) * sr;
+            }
+            fx.dropGeo.attributes.position.needsUpdate = true;
+        }
+
+        /** Общие геометрии и материалы для эффекта стана (лениво, 1 раз). */
+        _ensureStunRes() {
+            if (this._stunRes) return this._stunRes;
+
+            // Процедурная текстура для искр: мягкое яркое пятно с острыми лучами
+            const c = document.createElement('canvas');
+            c.width = c.height = 48;
+            const ctx = c.getContext('2d');
+            // Сердцевина
+            const g = ctx.createRadialGradient(24, 24, 0, 24, 24, 20);
+            g.addColorStop(0,   'rgba(255,255,255,1)');
+            g.addColorStop(0.18,'rgba(255,248,180,1)');
+            g.addColorStop(0.42,'rgba(255,220,60,0.7)');
+            g.addColorStop(1,   'rgba(255,200,30,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 48, 48);
+            // Острые горизонтальные лучи — делают искру, а не шарик
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = 'rgba(255,255,220,0.55)';
+            for (let r = 0; r < 4; r++) {
+                ctx.save();
+                ctx.translate(24, 24);
+                ctx.rotate(r * Math.PI / 4);
+                ctx.scale(1, 0.14);
+                const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, 20);
+                rg.addColorStop(0, 'rgba(255,255,255,0.9)');
+                rg.addColorStop(1, 'rgba(255,255,255,0)');
+                ctx.fillStyle = rg;
+                ctx.beginPath();
+                ctx.arc(0, 0, 20, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+            ctx.restore();
+            const sparkTex = new THREE.CanvasTexture(c);
+
+            // 5 искр-Points (позиции меняются в update)
+            const COUNT = 5;
+            const sparkPos = new Float32Array(COUNT * 3);
+            const sparkGeo = new THREE.BufferGeometry();
+            sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+            const sparkMat = new THREE.PointsMaterial({
+                map: sparkTex, color: 0xfffde0, size: 0.28, sizeAttenuation: true,
+                transparent: true, opacity: 0.95, depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+
+            // Дуга-орбита: тонкое кольцо из LineLoop — видно плоскость вращения искр
+            const SEG = 48;
+            const arcPos = new Float32Array((SEG + 1) * 3);
+            for (let i = 0; i <= SEG; i++) {
+                const a = (i / SEG) * Math.PI * 2;
+                arcPos[i * 3]     = Math.cos(a);
+                arcPos[i * 3 + 1] = 0;
+                arcPos[i * 3 + 2] = Math.sin(a);
+            }
+            const arcGeo = new THREE.BufferGeometry();
+            arcGeo.setAttribute('position', new THREE.BufferAttribute(arcPos, 3));
+            const arcMat = new THREE.LineBasicMaterial({
+                color: 0xffe566, transparent: true, opacity: 0.22, depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+
+            this._stunRes = { sparkTex, sparkGeo, sparkMat, arcGeo, arcMat, COUNT };
+            return this._stunRes;
+        }
+
+        _ensureStunFx(rec) {
+            if (rec._stunFx) return rec._stunFx;
+            const res = this._ensureStunRes();
+            const group = new THREE.Group();
+            group.visible = false;
+
+            const arc = new THREE.LineLoop(res.arcGeo, res.arcMat);
+            arc.renderOrder = 5;
+            const points = new THREE.Points(res.sparkGeo, res.sparkMat);
+            points.frustumCulled = false;
+            points.renderOrder = 6;
+            group.add(arc);
+            group.add(points);
+
+            rec.group.add(group);
+
+            // Данные по каждой искре
+            const COUNT = res.COUNT;
+            const sparks = [];
+            for (let i = 0; i < COUNT; i++) {
+                sparks.push({
+                    phase:  (i / COUNT) * Math.PI * 2,  // угол по орбите
+                    yPhase: (i / COUNT) * Math.PI * 2,  // боковое колебание
+                    speed:  1.8 + (i % 3) * 0.55        // угловая скорость (рад/с)
+                });
+            }
+            rec._stunFx = { group, arc, points, sparks, age: 0 };
+            return rec._stunFx;
+        }
+
+        _updateStunFx(rec, delta, active) {
+            if (!active) {
+                if (rec._stunFx && rec._stunFx.group.visible) {
+                    rec._stunFx.group.visible = false;
+                    rec._stunFx.age = 0;
+                }
+                return;
+            }
+            const fx = this._ensureStunFx(rec);
+            fx.group.visible = true;
+            fx.group.rotation.y = -rec.yaw; // искры не вращаются с мобом
+
+            fx.age = Math.min(0.18, fx.age + delta);
+            const inK  = fx.age / 0.18;
+            const outK = Math.min(1, rec.stunT / 0.4);
+            const k    = Math.min(inK * (2 - inK), outK); // плавное появление/исчезновение
+
+            const mh = Math.max(0.7, rec.height || 1.0);
+            // Орбита: расположена чуть выше головы
+            const orbitY = mh + 0.38;
+            const orbitR = Math.max(0.32, (rec.def.hitRadius || 0.4) * 1.2 + 0.18);
+
+            // Масштаб кольца орбиты
+            fx.arc.position.y = orbitY;
+            fx.arc.scale.setScalar(orbitR * k);
+
+            if (!rec.group.visible) return;
+
+            const arr = this._stunRes.sparkGeo.attributes.position.array;
+            const t   = this.game.gameTime;
+            for (let i = 0; i < fx.sparks.length; i++) {
+                const sp = fx.sparks[i];
+                sp.phase += sp.speed * delta;
+                // Вертикальное колебание по синусу — искры «живые», немного прыгают
+                const yOff = Math.sin(sp.yPhase + t * 3.5 + i) * 0.14 * k;
+                const a = sp.phase;
+                arr[i * 3]     = Math.cos(a) * orbitR * k;
+                arr[i * 3 + 1] = orbitY + yOff;
+                arr[i * 3 + 2] = Math.sin(a) * orbitR * k;
+            }
+            this._stunRes.sparkGeo.attributes.position.needsUpdate = true;
         }
 
         /** Projectile collision (skills.js): alive creature whose body cylinder contains `pos`, or null. */
@@ -1685,6 +2164,7 @@
                 rec.attackT = -1;
                 rec.staggerT = 0;
                 rec.slowT = 0;
+                rec.slowFx = null;
                 rec.stunT = 0;
                 rec.stunOn = false;
                 rec.hp = rec.maxHp;
@@ -2131,6 +2611,30 @@
             this.proxies.length = 0;
             Object.keys(this.proxyGeos).forEach(k => this.proxyGeos[k].dispose());
             this.proxyGeos = {};
+            if (this._iceRes) {
+                this._iceRes.ringGeo.dispose();
+                this._iceRes.ringMat.dispose();
+                this._iceRes.crystalGeo.dispose();
+                this._iceRes.crystalMat.dispose();
+                this._iceRes.snowTex.dispose();
+                this._iceRes.snowMat.dispose();
+                this._iceRes = null;
+            }
+            if (this._stunRes) {
+                this._stunRes.sparkGeo.dispose();
+                this._stunRes.sparkMat.dispose();
+                this._stunRes.sparkTex.dispose();
+                this._stunRes.arcGeo.dispose();
+                this._stunRes.arcMat.dispose();
+                this._stunRes = null;
+            }
+            if (this._woundRes) {
+                this._woundRes.splatTex.dispose();
+                this._woundRes.splatMat.dispose();
+                this._woundRes.dropTex3.dispose();
+                this._woundRes.dropMat.dispose();
+                this._woundRes = null;
+            }
             // Templates are never in the scene: free their GPU resources (clones share them)
             Object.keys(this.templates).forEach(k => this.templates[k].then(tpl => {
                 const geos = new Set(), mats = new Set();
@@ -2149,8 +2653,10 @@
     }
 
     AveloraCreatures.FLASH_COLOR = new THREE.Color(1.0, 0.12, 0.05);
-    AveloraCreatures.ICE_COLOR = new THREE.Color(0.25, 0.62, 1.0);
-    AveloraCreatures.STUN_COLOR = new THREE.Color(0.35, 0.88, 1.0);
+    AveloraCreatures.ICE_COLOR   = new THREE.Color(0.25, 0.62, 1.0);
+    AveloraCreatures.ICE_TINT   = new THREE.Color(0.58, 0.86, 1.0);
+    AveloraCreatures.STUN_COLOR  = new THREE.Color(1.0, 0.95, 0.4);
+    AveloraCreatures.WOUND_COLOR = new THREE.Color(0.55, 0.02, 0.02);
     AveloraCreatures.cloneSkinned = cloneSkinned;
     window.AveloraCreatures = AveloraCreatures;
 })();
