@@ -5,7 +5,7 @@
   "attackRange": 2.2,
   "attackCooldown": 2.0,
   "walkSpeed": 1.2,
-  "runSpeed": 4.5,
+  "runSpeed": 5.2,
   "behavior": "aggressive",
   "aggroRadius": 11,
   "leashRadius": 36,
