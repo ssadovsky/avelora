@@ -21,5 +21,17 @@
   "gold": [10, 18],
   "xp": 260,
   "statMultiplier": 1.2,
+  "ranged": {
+    "skill": "fire_arrow",
+    "range": 17,
+    "speed": 18,
+    "dodge": 1.8,
+    "fromBone": "head",
+    "fromFwd": 0.45,
+    "vfx": {
+      "size": 0.4,
+      "impactRadius": 1.8
+    }
+  },
   "drops": [{"item": "meat", "count": 1}]
 }

@@ -26,6 +26,16 @@
     "statMultiplier": 1.1,
     "rank": "elite",
     "proceduralDeath": true,
+    "ranged": {
+        "skill": "ice_arrow",
+        "range": 17,
+        "speed": 18,
+        "dodge": 1.8,
+        "vfx": {
+            "size": 0.55,
+            "impactRadius": 1.8
+        }
+    },
     "lootTiers": {
         "1": [
             {

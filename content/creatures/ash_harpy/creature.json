@@ -25,6 +25,20 @@
   ],
   "xp": 300,
   "statMultiplier": 1.25,
+  "ranged": {
+    "skill": "fire_arrow",
+    "range": 17,
+    "speed": 18,
+    "dodge": 1.8,
+    "fromBone": "head",
+    "fromFwd": 0.4,
+    "vfx": {
+      "color": "#ff6a1a",
+      "core": "#ffd080",
+      "size": 0.4,
+      "impactRadius": 1.8
+    }
+  },
   "lootTiers": {
     "20": [
       {

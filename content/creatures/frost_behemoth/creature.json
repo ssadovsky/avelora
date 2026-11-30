@@ -29,8 +29,8 @@
   "statMultiplier": 1.5,
   "ranged": {
     "skill": "ice_arrow",
-    "range": 15,
-    "speed": 14,
+    "range": 18,
+    "speed": 18,
     "dodge": 2.2,
     "vfx": {
       "size": 1.3,

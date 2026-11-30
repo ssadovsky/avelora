@@ -26,6 +26,16 @@
   "statMultiplier": 1.15,
   "rank": "elite",
   "proceduralDeath": true,
+  "ranged": {
+    "skill": "fire_arrow",
+    "range": 17,
+    "speed": 18,
+    "dodge": 1.8,
+    "vfx": {
+      "size": 0.4,
+      "impactRadius": 1.8
+    }
+  },
   "lootTiers": {
     "1": [
       {

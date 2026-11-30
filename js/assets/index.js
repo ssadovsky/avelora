@@ -35,6 +35,7 @@ window.AVELORA_ASSET_INDEX = {
   "creatures/infernal_emberlord": ["m/creatures__infernal_emberlord.js", "97ab9ce772"],
   "creatures/jaekelopterus": ["m/creatures__jaekelopterus.js", "751a4378e1"],
   "creatures/kobold": ["m/creatures__kobold.js", "7a7907a732"],
+  "creatures/kobold_pyromancer": ["m/creatures__kobold_pyromancer.js", "04c4ef5540"],
   "creatures/komodo": ["m/creatures__komodo.js", "8d2e5562de"],
   "creatures/lava_bat": ["m/creatures__lava_bat.js", "df08638b4f"],
   "creatures/lava_salamander": ["m/creatures__lava_salamander.js", "acc2e78a83"],

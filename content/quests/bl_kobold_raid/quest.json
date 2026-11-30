@@ -7,6 +7,11 @@
   "objective": {
     "type": "kill",
     "creature": "kobold",
+    "creatures": [
+      "kobold",
+      "kobold_pyromancer"
+    ],
+    "label": "Кобольды",
     "count": 6
   },
   "reward": {

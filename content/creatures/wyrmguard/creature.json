@@ -27,6 +27,20 @@
   "statMultiplier": 1.3,
   "rank": "elite",
   "goldDrop": true,
+  "ranged": {
+    "skill": "fire_arrow",
+    "range": 18,
+    "speed": 19,
+    "dodge": 2.0,
+    "fromBone": "arm_R_1",
+    "fromFwd": 0.45,
+    "vfx": {
+      "color": "#ff5511",
+      "core": "#ffe8a0",
+      "size": 0.65,
+      "impactRadius": 2.2
+    }
+  },
   "lootTiers": {
     "20": [
       {

@@ -1,0 +1,55 @@
+{
+  "id": "kobold_pyromancer",
+  "name": "Кобольд-поджигатель",
+  "hp": 150,
+  "damage": [
+    14,
+    21
+  ],
+  "attackRange": 1.2,
+  "attackCooldown": 1.6,
+  "walkSpeed": 1.2,
+  "runSpeed": 4.2,
+  "behavior": "retaliate",
+  "aggroRadius": 0,
+  "leashRadius": 22,
+  "wanderRadius": 6,
+  "respawnMinutes": 5,
+  "hitRadius": 0.8,
+  "scale": 1.5,
+  "ranged": {
+    "skill": "fire_arrow",
+    "range": 17,
+    "speed": 18,
+    "dodge": 1.8,
+    "vfx": {
+      "color": "#ff6a1a",
+      "core": "#fff0a0",
+      "size": 0.42,
+      "impactRadius": 1.9
+    }
+  },
+  "drops": [
+    {
+      "item": "iron_ore",
+      "count": 2
+    },
+    {
+      "item": "stone",
+      "count": 2
+    },
+    {
+      "item": "element_crystal",
+      "count": 1,
+      "chance": 0.25
+    }
+  ],
+  "xp": 120,
+  "level": 15,
+  "gold": [
+    2,
+    5
+  ],
+  "statMultiplier": 1.15,
+  "goldDrop": true
+}

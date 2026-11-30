@@ -295,7 +295,17 @@
             const sdef = Object.assign({}, base, { id: 'enemy_' + (base.id || 'bolt'), range: (R.range || 12) + 8, speed: R.speed || 15, damage: null });
             if (R.vfx) sdef.vfx = Object.assign({}, base.vfx || {}, R.vfx);
             const h = Math.max(1.0, rec.height || 1.6);
-            const from = { x: rec.x + Math.sin(rec.yaw) * 0.6, y: rec.y + h * 0.85, z: rec.z + Math.cos(rec.yaw) * 0.6 };
+            let from;
+            if (R.fromBone && rec.model) {
+                const bone = rec._rangedBone !== undefined ? rec._rangedBone : (rec._rangedBone = rec.model.getObjectByName(R.fromBone) || null);
+                if (bone) {
+                    const wp = _v.set(0, 0, 0);
+                    bone.getWorldPosition(wp);
+                    const fwd = R.fromFwd !== undefined ? R.fromFwd : 0.35;
+                    from = { x: wp.x + Math.sin(rec.yaw) * fwd, y: wp.y, z: wp.z + Math.cos(rec.yaw) * fwd };
+                }
+            }
+            if (!from) from = { x: rec.x + Math.sin(rec.yaw) * 0.6, y: rec.y + h * 0.85, z: rec.z + Math.cos(rec.yaw) * 0.6 };
             const to = { x: ch.position.x, y: ch.position.y, z: ch.position.z };
             const dodge = R.dodge || 1.7;
             sk.spawnEnemyProjectile(sdef, from, to, (pt) => {
@@ -397,8 +407,8 @@
 
             const goldMult = level * rm.gold * (cfg.goldMultiplier !== undefined ? cfg.goldMultiplier : 1.0);
             const baseGold = Array.isArray(mergedDef.gold) ? mergedDef.gold : (cfg.baseGold || [1, 2]);
-            // золото: в подземельях — у всех; в открытом мире — только у «разумных» (creature.json goldDrop: true), звери золота не носят
-            const goldOk = Boolean((this.location && this.location.isDungeon) || mergedDef.goldDrop === true);
+            // золото: в подземельях — со всех; вне данжей — только с боссов, элиты и помеченных спавнов (sp.goldDrop)
+            const goldOk = Boolean((this.location && this.location.isDungeon) || rank === 'elite' || rank === 'boss' || sp.goldDrop === true);
             const scaledGold = goldOk ? [
                 Math.max(0, Math.round((baseGold[0] || 0) * goldMult)),
                 Math.max(1, Math.round((baseGold[1] || 1) * goldMult))
@@ -658,7 +668,10 @@
                 if (rec._iceFx.snowGeo) rec._iceFx.snowGeo.dispose();
                 rec._iceFx = null;
             }
-            if (rec._stunFx) { rec._stunFx = null; }
+            if (rec._stunFx) {
+                if (rec._stunFx.sparkGeo) rec._stunFx.sparkGeo.dispose();
+                rec._stunFx = null;
+            }
             if (rec._woundFx) {
                 if (rec._woundFx.splatGeo) rec._woundFx.splatGeo.dispose();
                 if (rec._woundFx.dropGeo)  rec._woundFx.dropGeo.dispose();
@@ -1554,7 +1567,7 @@
             });
 
             // Gold drop
-            const gRange = rec.scaledGold || rec.def.gold;
+            const gRange = rec.scaledGold;
             if (Array.isArray(gRange) && gRange[1] > 0) {
                 const gMin = gRange[0] || 0, gMax = gRange[1] || gMin;
                 const gAmount = Math.max(1, Math.round(gMin + Math.random() * (gMax - gMin)));
@@ -1993,16 +2006,13 @@
 
             // 5 искр-Points (позиции меняются в update)
             const COUNT = 5;
-            const sparkPos = new Float32Array(COUNT * 3);
-            const sparkGeo = new THREE.BufferGeometry();
-            sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
             const sparkMat = new THREE.PointsMaterial({
                 map: sparkTex, color: 0xfffde0, size: 0.28, sizeAttenuation: true,
                 transparent: true, opacity: 0.95, depthWrite: false,
                 blending: THREE.AdditiveBlending
             });
 
-            // Дуга-орбита: тонкое кольцо из LineLoop — видно плоскость вращения искр
+            // Дуга-орбита: тонкое кольцо из LineLoop — видно плоскость вращения искр (статическая геометрия)
             const SEG = 48;
             const arcPos = new Float32Array((SEG + 1) * 3);
             for (let i = 0; i <= SEG; i++) {
@@ -2018,7 +2028,7 @@
                 blending: THREE.AdditiveBlending
             });
 
-            this._stunRes = { sparkTex, sparkGeo, sparkMat, arcGeo, arcMat, COUNT };
+            this._stunRes = { sparkTex, sparkMat, arcGeo, arcMat, COUNT };
             return this._stunRes;
         }
 
@@ -2030,7 +2040,10 @@
 
             const arc = new THREE.LineLoop(res.arcGeo, res.arcMat);
             arc.renderOrder = 5;
-            const points = new THREE.Points(res.sparkGeo, res.sparkMat);
+            const sparkPos = new Float32Array(res.COUNT * 3);
+            const sparkGeo = new THREE.BufferGeometry();
+            sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+            const points = new THREE.Points(sparkGeo, res.sparkMat);
             points.frustumCulled = false;
             points.renderOrder = 6;
             group.add(arc);
@@ -2048,7 +2061,7 @@
                     speed:  1.8 + (i % 3) * 0.55        // угловая скорость (рад/с)
                 });
             }
-            rec._stunFx = { group, arc, points, sparks, age: 0 };
+            rec._stunFx = { group, arc, points, sparkGeo, sparks, age: 0 };
             return rec._stunFx;
         }
 
@@ -2080,7 +2093,7 @@
 
             if (!rec.group.visible) return;
 
-            const arr = this._stunRes.sparkGeo.attributes.position.array;
+            const arr = fx.sparkGeo.attributes.position.array;
             const t   = this.game.gameTime;
             for (let i = 0; i < fx.sparks.length; i++) {
                 const sp = fx.sparks[i];
@@ -2092,7 +2105,7 @@
                 arr[i * 3 + 1] = orbitY + yOff;
                 arr[i * 3 + 2] = Math.sin(a) * orbitR * k;
             }
-            this._stunRes.sparkGeo.attributes.position.needsUpdate = true;
+            fx.sparkGeo.attributes.position.needsUpdate = true;
         }
 
         /** Projectile collision (skills.js): alive creature whose body cylinder contains `pos`, or null. */
@@ -2621,7 +2634,6 @@
                 this._iceRes = null;
             }
             if (this._stunRes) {
-                this._stunRes.sparkGeo.dispose();
                 this._stunRes.sparkMat.dispose();
                 this._stunRes.sparkTex.dispose();
                 this._stunRes.arcGeo.dispose();

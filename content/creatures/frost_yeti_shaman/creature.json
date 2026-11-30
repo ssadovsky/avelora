@@ -40,8 +40,8 @@
   ],
   "ranged": {
     "skill": "ice_arrow",
-    "range": 13,
-    "speed": 15,
+    "range": 17,
+    "speed": 18,
     "dodge": 1.7
   }
 }
