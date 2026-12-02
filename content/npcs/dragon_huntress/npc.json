@@ -54,6 +54,17 @@
       ]
     }
   },
+  "quests": [
+    "fr_to_valley",
+    "pv_pterodactyls",
+    "pv_shore_predators",
+    "pv_triceratops",
+    "pv_ankylosaurus",
+    "pv_jaekelopterus",
+    "pv_thunderclaw",
+    "pv_green_dragon",
+    "pv_red_dragon"
+  ],
   "shop": {
     "buy": [],
     "sell": true

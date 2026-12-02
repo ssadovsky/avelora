@@ -1685,8 +1685,11 @@ window.LOCATIONS = {
                 { x: 0.0, z: -93.0, radius: 2.2, blend: 4.5, hFrom: [0.0, -79.0], dh: 0.0 },
                 { x: 0.0, z: -95.3, radius: 1.6, blend: 6.5, hFrom: [0.0, -79.0], dh: -0.11 },
                 // западное ущелье в Выжженную землю (те же площадки, что у западного прохода опушки)
-                { x: -130.0, z: 0.0, radius: 2.2, blend: 2.5, hFrom: [-120.0, 0.0] }, { x: -136.5, z: 0.0, radius: 2.2, blend: 3.0, hFrom: [-120.0, 0.0], dh: 0.00 }, { x: -140.5, z: 0.0, radius: 2.2, blend: 3.5, hFrom: [-120.0, 0.0], dh: 0.22 }, { x: -144.0, z: 0.0, radius: 2.2, blend: 4.0, hFrom: [-120.0, 0.0], dh: 0.60 }, { x: -147.0, z: 0.0, radius: 2.0, blend: 4.5, hFrom: [-120.0, 0.0], dh: 0.60 }
+                { x: -130.0, z: 0.0, radius: 2.2, blend: 2.5, hFrom: [-120.0, 0.0] }, { x: -136.5, z: 0.0, radius: 2.2, blend: 3.0, hFrom: [-120.0, 0.0], dh: 0.00 }, { x: -140.5, z: 0.0, radius: 2.2, blend: 3.5, hFrom: [-120.0, 0.0], dh: 0.22 }, { x: -144.0, z: 0.0, radius: 2.2, blend: 4.0, hFrom: [-120.0, 0.0], dh: 0.60 }, { x: -147.0, z: 0.0, radius: 2.0, blend: 4.5, hFrom: [-120.0, 0.0], dh: 0.60 },
+                // стоянка охотницы Кайры у западного берега озера: ровная площадка под лагерь, далее естественный пологий спуск к воде
+                { x: -57.5, z: 7.0, radius: 8.5, blend: 14.0 }
             ],
+            flatKeepSea: true,
             waterBody: {
                 type: 'coast_lake',
                 shoreLine: 117.0, side: 'east',   // океан у восточного края (было 85: +32 м суши у берега)
@@ -1701,7 +1704,9 @@ window.LOCATIONS = {
             stoneTexture: 'pebbleTrailDiff',
             paths: [
                 { type: 'dirt', width: 2.4, thin: true, clearMargin: 1.6, points: [[0.0, -78.0], [0.0, -70.0], [0.0, -50.0], [-6.0, -32.0], [-10.0, -18.0]] },
-                { type: 'dirt', width: 2.4, thin: true, clearMargin: 1.6, points: [[0.0, -50.0], [18.0, -42.0], [42.0, -30.0], [68.0, -15.0], [84.0, -4.0], [100.0, -2.0]] }
+                { type: 'dirt', width: 2.4, thin: true, clearMargin: 1.6, points: [[0.0, -50.0], [18.0, -42.0], [42.0, -30.0], [68.0, -15.0], [84.0, -4.0], [100.0, -2.0]] },
+                // Извилистая тропа от входа с Морозного хребта, огибающая рощу реликтовых деревьев к лагерю Кайры
+                { type: 'dirt', width: 2.4, thin: true, clearMargin: 1.6, points: [[-146.0, 0.0], [-128.0, 0.0], [-112.0, 6.0], [-95.0, 14.0], [-76.0, 18.0], [-60.0, 15.0]] }
             ]
         },
 
@@ -1745,6 +1750,7 @@ window.LOCATIONS = {
             { x: 0.0, z: -68.0, radius: 5.5 },
             { x: 0.0, z: -50.0, radius: 6.0 },
             { x: -10.0, z: 5.0, radius: 26.0 },     // Озеро и пляж
+            { x: -55.0, z: 7.5, radius: 16.0 },     // Стоянка Кайры
             { x: 105.0, z: 0.0, radius: 24.0 },   // Океанский берег и отмели
             { x: -65.0, z: 55.0, radius: 14.0 },    // Логово Громового Когтя
             { x: -88.0, z: -14.0, radius: 12.0 },     // Грот Яши
@@ -1811,43 +1817,60 @@ window.LOCATIONS = {
             { id: 'primevalValley.bones_4', prop: 'bone_pile_4', x: -102.0, z: 40.0, r: 1.96 },
             { id: 'primevalValley.log_1', prop: 'fallen_log', x: -14.0, z: -30.0, r: 3.64 },
             { id: 'primevalValley.log_3', prop: 'fallen_log', x: -38.0, z: 12.0, r: 4.44 },
-            // охотница на драконов Кайра (NPC, content/npcs/dragon_huntress, Meshy Boneclad Huntress 1120003953): западный берег озера у бревна, лицом на запад к входу в долину; пока только приветствие
-            { id: 'primevalValley.dragon_huntress', prop: 'npc_dragon_huntress', x: -41.5, z: 15.0, r: -Math.PI / 2 }
+            // Лагерь охотницы на драконов Кайры на ровной поляне к западу от озера, входом к тропинке
+            { id: 'primevalValley.kaira_shelter', prop: 'bonehide_shelter', x: -58.5, z: 4.5, r: 0.15, dy: -0.17 },
+            { id: 'primevalValley.kaira_fire',    prop: 'campfire',         x: -56.0, z: 10.5, r: 0.0, s: 1.2 },
+            { id: 'primevalValley.kaira_log',     prop: 'fallen_log',       x: -58.2, z: 11.2, r: 0.45, s: 1.4 },
+            { id: 'primevalValley.kaira_sacks',   prop: 'cargo1_sacks',     x: -54.5, z: 6.2, r: 0.5 },
+            { id: 'primevalValley.dragon_huntress', prop: 'npc_dragon_huntress', x: -54.2, z: 10.6, r: 0.25 }
         ],
 
         creatures: [
-            // Западный берег океана и приливные отмели — гигантский эвриптерид в естественной среде обитания
-            { id: 'pv_jaekelopterus_1', type: 'jaekelopterus', level: 10, x: 104.0, z: 6.0, r: 4.71 },
-            { id: 'pv_jaekelopterus_2', type: 'jaekelopterus', level: 10, x: 104.0, z: -24.0, r: 5.94 },
+            // Восточный берег океана и приливные отмели — гигантский эвриптерид (27 ур.)
+            { id: 'pv_jaekelopterus_1', type: 'jaekelopterus', level: 27, x: 104.0, z: 6.0, r: 4.71 },
+            { id: 'pv_jaekelopterus_2', type: 'jaekelopterus', level: 27, x: 104.0, z: -24.0, r: 5.94 },
+            { id: 'pv_jaekelopterus_3', type: 'jaekelopterus', level: 27, x: 105.0, z: -9.0, r: 3.12 },
+            { id: 'pv_jaekelopterus_4', type: 'jaekelopterus', level: 27, x: 103.0, z: 22.0, r: 1.85 },
 
-            // Песчаный пляж внутреннего озера — греющийся на солнце древний крокодил Саркозух
-            { id: 'pv_sarcosuchus', type: 'sarcosuchus', level: 11, x: -26.0, z: -6.0, r: 1.24 },
+            // Песчаный пляж внутреннего озера — древний крокодил Саркозух (25–26 ур.)
+            { id: 'pv_sarcosuchus',   type: 'sarcosuchus', level: 25, x: -26.0, z: -6.0, r: 1.24 },
+            { id: 'pv_sarcosuchus_2', type: 'sarcosuchus', level: 25, x: -21.0, z: 23.0, r: 4.20 },
+            { id: 'pv_sarcosuchus_3', type: 'sarcosuchus', level: 26, x: 8.0,   z: 21.0, r: 2.65 },
+            { id: 'pv_sarcosuchus_4', type: 'sarcosuchus', level: 26, x: 9.0,   z: -11.0, r: 5.40 },
 
-            // Луг между морем и озером — стадо Трицератопсов
-            { id: 'pv_triceratops_1', type: 'triceratops', level: 10, x: 24.0, z: -12.0, r: 1.57 },
-            { id: 'pv_triceratops_2', type: 'triceratops', level: 10, x: 36.0, z: 18.0, r: 3.74 },
+            // Луг между озером и морем — стадо Трицератопсов (26 ур.)
+            { id: 'pv_triceratops_1', type: 'triceratops', level: 26, x: 24.0, z: -12.0, r: 1.57 },
+            { id: 'pv_triceratops_2', type: 'triceratops', level: 26, x: 36.0, z: 18.0, r: 3.74 },
+            { id: 'pv_triceratops_3', type: 'triceratops', level: 26, x: 45.0, z: -5.0, r: 2.15 },
+            { id: 'pv_triceratops_4', type: 'triceratops', level: 26, x: 54.0, z: 10.0, r: 4.82 },
+            { id: 'pv_triceratops_5', type: 'triceratops', level: 26, x: 32.0, z: 4.0, r: 0.65 },
+            { id: 'pv_triceratops_6', type: 'triceratops', level: 26, x: 50.0, z: -22.0, r: 5.50 },
 
-            // Южная папоротниковая пойма — панцирные Анкилозавры
-            { id: 'pv_ankylo_1', type: 'ankylosaurus', level: 12, x: -38.0, z: -32.0, r: 5.14 },
-            { id: 'pv_ankylo_2', type: 'ankylosaurus', level: 12, x: -52.0, z: -22.0, r: 0.86 },
-            { id: 'pv_ankylo_3', type: 'ankylosaurus', level: 12, x: 28.0, z: -42.0, r: 4.14 },
+            // Папоротниковая пойма — панцирные Анкилозавры (26–27 ур.)
+            { id: 'pv_ankylo_1', type: 'ankylosaurus', level: 26, x: -38.0, z: -32.0, r: 5.14 },
+            { id: 'pv_ankylo_2', type: 'ankylosaurus', level: 27, x: -52.0, z: -22.0, r: 0.86 },
+            { id: 'pv_ankylo_3', type: 'ankylosaurus', level: 27, x: 28.0, z: -42.0, r: 4.14 },
+            { id: 'pv_ankylo_4', type: 'ankylosaurus', level: 26, x: -24.0, z: -40.0, r: 2.40 },
+            { id: 'pv_ankylo_5', type: 'ankylosaurus', level: 27, x: 10.0, z: -36.0, r: 1.15 },
 
-            // Южные скалы и каньоны — Громовой Коготь
-            { id: 'pv_thunderclaw', type: 'thunderclaw', level: 10, rank: 'boss', x: -65.0, z: 55.0, r: 3.74 },
+            // Южные скалы и каньоны — Громовой Коготь (28 ур., босс)
+            { id: 'pv_thunderclaw', type: 'thunderclaw', level: 28, rank: 'boss', x: -65.0, z: 55.0, r: 3.74 },
 
-            // Восточный горный грот — Медведь Яша
-            { id: 'pv_yasha', type: 'yasha', level: 8, rank: 'boss', x: -88.0, z: -14.0, r: 0.25 },
+            // Западный горный грот — Медведь Яша (27 ур., босс)
+            { id: 'pv_yasha', type: 'yasha', level: 27, rank: 'boss', x: -88.0, z: -14.0, r: 0.25 },
 
-            // Восточные утёсы — Драконы
-            { id: 'pv_dragon', type: 'dragon', level: 22, rank: 'boss', x: -108.0, z: 50.0, r: 0.46 },
-            { id: 'pv_red_dragon', type: 'red_dragon', level: 25, rank: 'boss', x: 68.0, z: 52.0, r: 4.34 },
+            // Южные утёсы и мыс — Драконы (29 и 30 ур., боссы)
+            { id: 'pv_dragon', type: 'dragon', level: 29, rank: 'boss', x: -108.0, z: 50.0, r: 0.46 },
+            { id: 'pv_red_dragon', type: 'red_dragon', level: 30, rank: 'boss', x: 68.0, z: 52.0, r: 4.34 },
 
-            // Птеродактили в небе над морем, озером и скалами
-            { id: 'pv_ptero_1', type: 'pterodactyl', level: 9, x: 95.0, z: -5.0, r: 5.17 },
-            { id: 'pv_ptero_2', type: 'pterodactyl', level: 9, x: -10.0, z: 10.0, r: 4.09 },
-            { id: 'pv_ptero_3', type: 'pterodactyl', level: 9, x: -45.0, z: -20.0, r: 0.95 },
-            { id: 'pv_ptero_4', type: 'pterodactyl', level: 9, x: 20.0, z: 35.0, r: 3.59 },
-            { id: 'pv_ptero_5', type: 'pterodactyl', level: 9, x: -85.0, z: 25.0, r: 0.23 },
+            // Птеродактили в небе над морем, озером и скалами (25 ур.)
+            { id: 'pv_ptero_1', type: 'pterodactyl', level: 25, x: 95.0, z: -5.0, r: 5.17 },
+            { id: 'pv_ptero_2', type: 'pterodactyl', level: 25, x: -10.0, z: 10.0, r: 4.09 },
+            { id: 'pv_ptero_3', type: 'pterodactyl', level: 25, x: -45.0, z: -20.0, r: 0.95 },
+            { id: 'pv_ptero_4', type: 'pterodactyl', level: 25, x: 20.0, z: 35.0, r: 3.59 },
+            { id: 'pv_ptero_5', type: 'pterodactyl', level: 25, x: -85.0, z: 25.0, r: 0.23 },
+            { id: 'pv_ptero_6', type: 'pterodactyl', level: 25, x: 5.0, z: -25.0, r: 2.10 },
+            { id: 'pv_ptero_7', type: 'pterodactyl', level: 25, x: 55.0, z: 20.0, r: 4.75 },
 
             // Бабочки над цветущими полянами
             { id: 'pv_butterfly_1', type: 'butterfly', level: 1, x: -11.2, z: 2.4, r: 0.05 },
