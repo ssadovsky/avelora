@@ -1001,6 +1001,122 @@
         return { rects, platforms, platform: null, w: 19.4, d: 11.8, h: roof.yR + 1.0 };
     }
 
+    // ------------------------------------------------------------------ дом с синей крышей и большой террасой (форма — по референсу, 2026-12-02, v2)
+    // Форма: два этажа (каменный низ, верх с брусом), крутая двускатная крыша конём вдоль X с боковыми фронтонами и окном в каждом,
+    // слуховое окно на фасадном скате, на фасаде (+Z) большая крытая терраса во всю ширину: лестница посередине, дверь и два окна по бокам,
+    // перила «крестом»; главный вход — на боковой (+X) стене, с каменным крыльцом и навесом. Верх: три окна симметрично, брусья только между ними.
+    // Материалы и окна — как у остальных процедурных домов (mstone, mplinth, mbeam, slate, mdoor, mwinnf — без цветочных ящиков). Трубы нет.
+    // Локально: фасад +Z, корпус x ±6.0, z ±3.8; терраса z 3.8…8.0; крыльцо на +X до x ≈ 7.4. Дом не заходимый, терраса ходимая.
+    function buildTimberLodge(B, cfg) {
+        const rect = (x0, x1, z0, z1) => ({ x0, x1, z0, z1 });
+        const ST = 'mstone', PL = 'mplinth', UVS = 0.851, UVP = 0.303;
+        const beam = (x, y, z, sx, sy, sz, tint, o) => B.box('mbeam', x, y, z, sx, sy, sz, Object.assign({ t: tint === undefined ? 1.0 : Math.min(1.15, 0.45 + tint * 0.7), uv: 1.36, vert: !(o && (o.rx || o.ry || o.rz)) && sy > sx && sy > sz }, o || {}));
+        const window = (x, z, yaw, y, k) => B.frame({ x, z, yaw }, () => B.sign('mwinnf', 0, y + 0.14 * k, 0.02, 2.3 * k, 1.49 * k));
+        const gable = (cx, cz, half, len, eave, ang, ov) => {   // двускатная крыша, конёк вдоль X
+            const tan = Math.tan(ang), run = half + ov, yE = eave - ov * tan, yR = eave + half * tan;
+            const slope = run / Math.cos(ang) + 0.12, yc = (yE + yR) / 2 + 0.1, c = run / 2;
+            for (const s of [-1, 1]) B.box('slate', cx, yc, cz + s * c, len + (s > 0 ? 0.03 : 0), 0.22, slope, { rx: s * ang, bottom: true });
+            beam(cx, yR + 0.17, cz, len + 0.16, 0.16, 0.38, 0.72);
+            for (const s of [-1, 1]) beam(cx, yE, cz + s * run, len + 0.09, 0.18, 0.18, 0.72);
+            return { yR, yE, tan };
+        };
+        const rects = [];
+        const XL = -6.0, XR = 6.0, WM = XR - XL, HZ = 3.8, yJ = 3.4, yTop = 6.2, ANG = 0.66;
+        const HU = HZ + 0.15, XUL = XL - 0.15, XUR = XR + 0.15;      // верхний этаж выступает на 0.15
+
+        // ---------- корпус (спереди цоколя нет: перед фасадом настил террасы)
+        B.box(PL, 0, 0.02, -0.11, WM + 0.45, 1.05, 2 * HZ + 0.25, { uv: UVP });
+        B.box(ST, 0, (0.58 + yJ) / 2, 0, WM, yJ - 0.58, 2 * HZ, { uv: UVS });
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) beam(sx * (WM / 2 - 0.04), (0.58 + yJ) / 2, sz * (HZ - 0.04), 0.22, yJ - 0.58, 0.22, 0.8);
+        beam(0, yJ + 0.02, 0, WM + 0.65, 0.24, 2 * HZ + 0.65, 0.7, { bottom: true });
+        B.box(ST, 0, (yJ + 0.14 + yTop) / 2, 0, WM + 0.3, yTop - yJ - 0.14, 2 * HU, { uv: UVS });
+        beam(0, yTop - 0.1, 0, WM + 0.5, 0.22, 2 * HU + 0.2, 0.7);
+        const studH = yTop - yJ - 0.3, studY = (yJ + 0.14 + yTop) / 2;
+        // верх фасада и тыла: три окна (x −4, 0, 4), брусья — по углам и ровно между окнами (x ±2), окон не перекрывают
+        for (const sz of [-1, 1]) for (const x of [-6.1, -2.0, 2.0, 6.1]) beam(x, studY, sz * (HU + 0.04), 0.14, studH, 0.1, 0.78);
+        for (const sx of [-1, 1]) for (const z of [-3.6, -1.8, 0, 1.8, 3.6]) beam(sx > 0 ? XUR + 0.04 : XUL - 0.04, studY, z, 0.1, studH, 0.14, 0.78);
+        const roof = gable(0, 0, HU, WM + 1.3, yTop, ANG, 0.75);
+        for (const x of [-4, 0, 4]) { window(x, HU + 0.02, 0, 5.2, 0.75); window(x, -HU - 0.02, Math.PI, 5.2, 0.75); }
+
+        // ---------- боковые фронтоны: каменное заполнение, раскосы по скату, окно по центру (вертикальных брусьев в нём нет)
+        for (const sx of [-1, 1]) {
+            const xe = sx > 0 ? XUR : XUL;
+            B.prism(ST, 'x', xe - sx * 0.08, yTop, HU - 0.05, roof.yR - yTop, 0.16, { uv: UVS });
+            for (const sz of [-1, 1]) beam(xe + sx * 0.05, (yTop + roof.yR) / 2 + 0.02, sz * HU / 2, 0.16, 0.2, HU / Math.cos(ANG), 1.0, { rx: sz * ANG });
+            beam(xe + sx * 0.02, yTop + 0.1, 0, 0.12, 0.14, 2 * HU, 0.9);
+        }
+        window(XUL - 0.02, 0, -Math.PI / 2, yTop + 1.1, 0.85);
+        window(XUR + 0.02, 0, Math.PI / 2, yTop + 1.1, 0.85);
+
+        // ---------- слуховое окно на фасадном скате (по центру)
+        const dx0 = 0, dz0 = 3.1, dz1 = 0.75, dyB = 6.3, dyT = 7.95, dRidge = 8.7, dw = 1.05;
+        B.box(ST, dx0, (dyB + dyT) / 2, (dz0 + dz1) / 2, 2 * dw, dyT - dyB, dz0 - dz1, { uv: UVS });
+        B.frame({ x: dx0, z: 0, yaw: 0 }, () => B.prism(ST, 'z', dz0 - 0.02, dyT, dw, dRidge - dyT, 0.12, { uv: UVS }));
+        const dAng = Math.atan2(dRidge - dyT, dw), dRun = dw + 0.3, dLen = (dz0 - dz1) + 0.6;
+        for (const s of [-1, 1]) B.box('slate', dx0 + s * dRun / 2 * 0.95, (dyT + dRidge) / 2 + 0.2, (dz0 + dz1) / 2 + 0.22 + (s > 0 ? 0.015 : 0), dRun / Math.cos(dAng) + 0.12, 0.2, dLen + 0.2 + (s > 0 ? 0.03 : 0), { rz: -s * dAng, bottom: true });
+        beam(dx0, dRidge + 0.22, (dz0 + dz1) / 2 + 0.22, 0.3, 0.14, dLen + 0.3, 0.72);
+        for (const sx of [-1, 1]) beam(dx0 + sx * (dw + 0.01), (dyB + 0.5 + dyT) / 2, dz0 + 0.03, 0.14, dyT - dyB - 0.5, 0.12, 0.8);
+        beam(dx0, dyT - 0.02, dz0 + 0.03, 2 * dw + 0.2, 0.14, 0.14, 0.72);
+        window(dx0, dz0 + 0.05, 0, 7.3, 0.65);
+
+        // ---------- нижний этаж: окна побольше. Фасад: дверь на террасу посередине, по окну с каждой стороны
+        const TD = 4.2, zF = HZ + TD, ZP = zF - 0.3;
+        window(-3.5, HZ + 0.02, 0, 1.95, 1.05); window(3.5, HZ + 0.02, 0, 1.95, 1.05);
+        for (const x of [-4, 0, 4]) window(x, -HZ - 0.02, Math.PI, 2.0, 1.0);       // тыл
+        for (const z of [-2.0, 2.0]) window(XL - 0.02, z, -Math.PI / 2, 2.0, 1.0);   // восточная стена
+        for (const z of [-2.7, 2.7]) window(XR + 0.02, z, Math.PI / 2, 2.0, 0.8);    // по бокам главной двери (западная стена, к дороге)
+
+        // дверь на террасу (на уровне настила) с наличником
+        B.sign('mdoor', 0, 0.35 + 1.135, HZ + 0.04, 1.98, 2.27);
+        for (const sx of [-1, 1]) beam(sx * 1.1, 1.62, HZ + 0.06, 0.16, 2.5, 0.1, 0.8);
+        beam(0, 2.7, HZ + 0.06, 2.4, 0.16, 0.12, 0.72);
+
+        // главная дверь на западной (+X) стене — на дорогу: каменное крыльцо и навес на двух столбах
+        B.frame({ x: XR + 0.04, z: 0, yaw: Math.PI / 2 }, () => B.sign('mdoor', 0, 0.62 + 1.135, 0, 1.98, 2.27));
+        B.box(PL, XR + 0.2, 0.31, 0, 0.34, 0.62, 2.0, { uv: UVP });
+        B.box(PL, XR + 0.55, 0.14, 0, 0.45, 0.28, 2.6, { uv: UVP });
+        B.box(PL, XR + 1.1, 0.07, 0, 0.6, 0.14, 2.8, { uv: UVP });
+        B.box('slate', XR + 0.85, 3.35, 0, 1.9, 0.16, 3.5, { rz: -0.22, bottom: true });
+        beam(XR + 1.8, 3.1, 0, 0.16, 0.16, 3.6, 0.72);
+        for (const sz of [-1, 1]) { beam(XR + 1.3, 1.55, sz * 1.3, 0.22, 3.1, 0.22, 0.82); rects.push(rect(XR + 1.15, XR + 1.45, sz * 1.3 - 0.15, sz * 1.3 + 0.15)); }
+
+        // ---------- терраса на север: настил во всю ширину, столбы, перила с «крестами», лестница посередине, односкатная крыша
+        const TW = WM + 0.6, postsX = [-6.0, -1.4, 1.4, 6.0], PH = 3.35;
+        B.box(PL, 0, 0.04, HZ + TD / 2, TW + 0.2, 0.42, TD + 0.1, { uv: UVP });
+        B.box('deck', 0, 0.29, HZ + TD / 2, TW, 0.12, TD, { uv: 1.0 });
+        for (const x of postsX) {
+            B.box(PL, x, 0.5, ZP, 0.42, 0.3, 0.42, { uv: UVP });
+            beam(x, PH / 2, ZP, 0.26, PH, 0.26, 0.82);
+            const sx = (x < 0) === (Math.abs(x) > 3) ? 1 : -1;                    // подкос наружу от проёма лестницы / внутрь у угловых
+            beam(x + sx * 0.5, PH - 0.4, ZP, 1.0, 0.12, 0.12, 0.74, { rz: sx * 0.8 });
+            rects.push(rect(x - 0.2, x + 0.2, ZP - 0.2, ZP + 0.2));
+        }
+        beam(0, PH - 0.07, ZP, TW, 0.16, 0.18, 0.72);
+        const bayX = (x0, x1, z) => {                                    // пролёт перил вдоль X: верх, низ, крест, тонкая стойка посередине
+            const L = x1 - x0, cx = (x0 + x1) / 2, a = Math.atan2(0.65, L / 2), dl = Math.hypot(L / 2, 0.65);
+            beam(cx, 1.2, z, L, 0.14, 0.14, 0.74); beam(cx, 0.55, z, L, 0.12, 0.12, 0.74); beam(cx, 0.88, z, 0.1, 0.7, 0.1, 0.8);
+            for (const h of [-1, 1]) for (const s of [-1, 1]) beam(cx + h * L / 4, 0.875, z, dl, 0.09, 0.07, 0.8, { rz: s * a });
+        };
+        const bayZ = (z0, z1, x) => {                                    // пролёт перил вдоль Z (боковая сторона)
+            const L = z1 - z0, cz = (z0 + z1) / 2, a = Math.atan2(0.65, L), dl = Math.hypot(L, 0.65);
+            beam(x, 1.2, cz, 0.14, 0.14, L, 0.74); beam(x, 0.55, cz, 0.12, 0.12, L, 0.74);
+            for (const s of [-1, 1]) beam(x, 0.875, cz, 0.07, 0.09, dl, 0.8, { rx: s * a });
+        };
+        bayX(postsX[0] + 0.1, postsX[1] - 0.1, ZP); bayX(postsX[2] + 0.1, postsX[3] - 0.1, ZP);
+        for (const x of [-5.9, 5.9]) bayZ(HZ - 0.3, ZP - 0.1, x);                      // боковые перила врезаны в стену (х внутри её плоскости), щели у стены нет
+        B.box(PL, 0, 0.125, zF + 0.2, 2.2, 0.25, 0.4, { uv: UVP });          // лестница посередине
+        B.box(PL, 0, 0.06, zF + 0.7, 2.2, 0.12, 0.6, { uv: UVP });
+        B.box('slate', 0, 3.8, HZ + 2.375, WM + 0.9, 0.2, 4.85, { rx: 0.2, bottom: true });
+        beam(0, 3.36, zF + 0.52, WM + 0.95, 0.16, 0.18, 0.72);
+        rects.push(rect(postsX[0], postsX[1], ZP - 0.15, ZP + 0.15), rect(postsX[2], postsX[3], ZP - 0.15, ZP + 0.15), rect(-6.15, -5.85, HZ + 0.2, ZP), rect(5.85, 6.15, HZ + 0.2, ZP));
+        rects.unshift(rect(XL - 0.35, XR + 0.35, -HZ - 0.4, HZ + 0.2));
+        const platforms = [
+            { cx: 0, cz: HZ + TD / 2, hx: TW / 2 - 0.1, hz: TD / 2, y: 0.35, rampLen: 0.02, rampHx: 0, endY: 0 },
+            { cx: 0, cz: zF + 0.1, hx: 1.1, hz: 0.1, y: 0.35, rampLen: 1.0, rampHx: 1.1, endY: 0 }
+        ];
+        return { rects, platforms, platform: null, w: 15.0, d: 14.0, h: roof.yR + 1.0 };
+    }
+
     // ------------------------------------------------------------------ деревенская таверна «Деревянная кружка» (Лесная опушка, 2026-11-20)
     // Скромная таверна по мотивам Meshy «The Timber Tankard Inn»: полтора этажа, фахверк на штукатурке, крутая крыша из дранки
     // (фронтон на фасад), открытый навес сбоку со столом и лавками, вывеска с кружкой на навесе.
@@ -2148,8 +2264,8 @@
         return { rects: [], platform: null, platforms, w: W, d: D, h: 0.7 };
     }
 
-    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, buildTempleGate };
-    const CAMERA_BLOCK = { seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'] };
+    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, buildTempleGate };
+    const CAMERA_BLOCK = { seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'] };
 
     // ------------------------------------------------------------------ менеджер локации
     class AveloraTown {
