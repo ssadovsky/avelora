@@ -341,11 +341,14 @@
             rect(Math.min(x0, x1) - th, Math.max(x0, x1) + th, Math.min(z0, z1) - th, Math.max(z0, z1) + th);
         };
 
+        // noFront: передней стены и ворот нет — вместо неё стоит здание (двор за казармой: вход через проход в здании)
         wall(-hw, -hd, hw, -hd);               // задняя (-Z)
         wall(-hw, -hd, -hw, hd);               // левая (-X)
         wall(hw, -hd, hw, hd);                 // правая (+X)
-        wall(-hw, hd, -g, hd);                 // передняя левая (+Z)
-        wall(g, hd, hw, hd);                   // передняя правая (+Z)
+        if (!cfg.noFront) {
+            wall(-hw, hd, -g, hd);             // передняя левая (+Z)
+            wall(g, hd, hw, hd);               // передняя правая (+Z)
+        }
 
         // Двустворчатые ворота (распахнуты внутрь под ~76°, чтобы можно было заезжать верхом)
         const leafW = g - 0.16;
@@ -372,34 +375,39 @@
             }
         };
         // петли закреплены на внутренних гранях приворотных столбов, створки распахнуты внутрь под ~152° (вдоль забора, проём полностью свободен)
-        gateLeaf(-g + 0.40, hd - 0.34, 1, 2.65);
-        gateLeaf(g - 0.40, hd - 0.34, -1, -2.65);
+        if (!cfg.noFront) {
+            gateLeaf(-g + 0.40, hd - 0.34, 1, 2.65);
+            gateLeaf(g - 0.40, hd - 0.34, -1, -2.65);
+        }
 
         // Навес от дождя у задней стены (дубовые столбы + синяя черепица + фронтоны строго в системе навеса)
-        const shW = 5.4, shD = 3.2, shX = 0, shZ = -hd + 2.3, shH = 2.45;
-        for (const sx of [-shW / 2 + 0.3, shW / 2 - 0.3]) {
-            for (const sz of [-shD / 2 + 0.3, shD / 2 - 0.3]) {
-                const px = shX + sx, pz = shZ + sz;
-                B.box('mplinth', px, 0.12, pz, 0.34, 0.28, 0.34, { uv: 0.45, t: 1.04, bottom: true });
-                bm(px, 0.24 + shH / 2, pz, 0.20, shH, 0.20);
-                rect(px - 0.22, px + 0.22, pz - 0.22, pz + 0.22);
+        if (!cfg.noShelter) {
+            const shW = 5.4, shD = 3.2, shX = 0, shZ = -hd + 2.3, shH = 2.45;
+            for (const sx of [-shW / 2 + 0.3, shW / 2 - 0.3]) {
+                for (const sz of [-shD / 2 + 0.3, shD / 2 - 0.3]) {
+                    const px = shX + sx, pz = shZ + sz;
+                    B.box('mplinth', px, 0.12, pz, 0.34, 0.28, 0.34, { uv: 0.45, t: 1.04, bottom: true });
+                    bm(px, 0.24 + shH / 2, pz, 0.20, shH, 0.20);
+                    rect(px - 0.22, px + 0.22, pz - 0.22, pz + 0.22);
+                }
+                bm(shX + sx, shH + 0.18, shZ, 0.18, 0.18, shD);
             }
-            bm(shX + sx, shH + 0.18, shZ, 0.18, 0.18, shD);
+            for (const sz of [-shD / 2 + 0.3, shD / 2 - 0.3]) {
+                bm(shX, shH + 0.18, shZ + sz, shW, 0.18, 0.18);
+            }
+            const ra = 0.52, rRun = shD / 2 + 0.45, rLen = rRun / Math.cos(ra) + 0.12;
+            const rYE = shH + 0.24 - 0.45 * Math.tan(ra), rYR = shH + 0.24 + (shD / 2) * Math.tan(ra);
+            const rYC = (rYE + rYR) / 2, rZC = rRun / 2;
+            B.box('slate', shX, rYC, shZ + rZC, shW + 0.8, 0.11, rLen, { rx: ra, t: BLUE_ROOF, bottom: true, uv: 1.0 });
+            B.box('slate', shX, rYC, shZ - rZC, shW + 0.8, 0.11, rLen, { rx: -ra, t: BLUE_ROOF, bottom: true, uv: 1.0 });
+            bm(shX, rYR + 0.07, shZ, shW + 0.88, 0.14, 0.22);
+            // Фронтоны внутри frame(shX, shZ), чтобы не улетали в z = 0
+            B.frame({ x: shX, z: shZ, yaw: 0 }, () => {
+                B.prism('mbeam', 'x', -shW / 2 + 0.28, shH + 0.24, shD / 2 - 0.05, (shD / 2 - 0.05) * Math.tan(ra), 0.16, { uv: 1.36, t: [1.14, 0.96, 0.78] });
+                B.prism('mbeam', 'x', shW / 2 - 0.28, shH + 0.24, shD / 2 - 0.05, (shD / 2 - 0.05) * Math.tan(ra), 0.16, { uv: 1.36, t: [1.14, 0.96, 0.78] });
+            });
+
         }
-        for (const sz of [-shD / 2 + 0.3, shD / 2 - 0.3]) {
-            bm(shX, shH + 0.18, shZ + sz, shW, 0.18, 0.18);
-        }
-        const ra = 0.52, rRun = shD / 2 + 0.45, rLen = rRun / Math.cos(ra) + 0.12;
-        const rYE = shH + 0.24 - 0.45 * Math.tan(ra), rYR = shH + 0.24 + (shD / 2) * Math.tan(ra);
-        const rYC = (rYE + rYR) / 2, rZC = rRun / 2;
-        B.box('slate', shX, rYC, shZ + rZC, shW + 0.8, 0.11, rLen, { rx: ra, t: BLUE_ROOF, bottom: true, uv: 1.0 });
-        B.box('slate', shX, rYC, shZ - rZC, shW + 0.8, 0.11, rLen, { rx: -ra, t: BLUE_ROOF, bottom: true, uv: 1.0 });
-        bm(shX, rYR + 0.07, shZ, shW + 0.88, 0.14, 0.22);
-        // Фронтоны внутри frame(shX, shZ), чтобы не улетали в z = 0
-        B.frame({ x: shX, z: shZ, yaw: 0 }, () => {
-            B.prism('mbeam', 'x', -shW / 2 + 0.28, shH + 0.24, shD / 2 - 0.05, (shD / 2 - 0.05) * Math.tan(ra), 0.16, { uv: 1.36, t: [1.14, 0.96, 0.78] });
-            B.prism('mbeam', 'x', shW / 2 - 0.28, shH + 0.24, shD / 2 - 0.05, (shD / 2 - 0.05) * Math.tan(ra), 0.16, { uv: 1.36, t: [1.14, 0.96, 0.78] });
-        });
 
         return { rects, platform: null, w: W, d: D, h: 3.6 };
     }
@@ -2258,12 +2266,13 @@
             const reach = Math.hypot(Math.max(Math.abs(R.x0), Math.abs(R.x1)), Math.max(Math.abs(R.z0), Math.abs(R.z1))) + 1.2;
             const g0 = pf.worldToGrid(b.x - reach, b.z - reach), g1 = pf.worldToGrid(b.x + reach, b.z + reach);
             const ext = 0.5 * pf.cellWidth * (Math.abs(b.cos) + Math.abs(b.sin));
+            const grid = pf._gridS || pf.grid;   // здания стоят на поверхности: блокируем сетку поверхности, даже если сейчас активна сетка подвала
             for (let gz = g0.z; gz <= g1.z; gz++) for (let gx = g0.x; gx <= g1.x; gx++) {
                 const w = pf.gridToWorld(gx, gz), dx = w.x - b.x, dz = w.z - b.z;
                 const lx = dx * b.cos - dz * b.sin, lz = dx * b.sin + dz * b.cos;
                 if (lx + ext > R.x0 && lx - ext < R.x1 && lz + ext > R.z0 && lz - ext < R.z1) {
                     const idx = pf.getIndex(gx, gz);
-                    if (idx >= 0 && idx < pf.grid.length) pf.grid[idx] = 1;
+                    if (idx >= 0 && idx < grid.length) grid[idx] = 1;
                 }
             }
         }

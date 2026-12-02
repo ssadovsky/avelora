@@ -533,15 +533,6 @@ window.LOCATIONS = {
             { id: 'forestEdge.tavern_table2', prop: 'village_table', x: 54.15, z: 13.78, r: 0 },
             { id: 'forestEdge.tavern_bench2a', prop: 'village_bench', x: 54.15, z: 12.78, r: 0 },
             { id: 'forestEdge.tavern_bench2b', prop: 'village_bench', x: 54.15, z: 14.78, r: 0 },
-            // тренировочный полигон (2026-11-24): манекены у (32;19.5), стойка с оружием справа, лучная дорожка с мишенями на юг
-            { id: 'forestEdge.tr_dummy1', prop: 'training_dummy', x: 28.2, z: 19.5, r: Math.PI + 0.1 },
-            { id: 'forestEdge.tr_dummy2', prop: 'training_dummy_knight', x: 30.6, z: 19.5, r: Math.PI - 0.15 },
-            { id: 'forestEdge.tr_dummy3', prop: 'training_dummy', x: 33.0, z: 19.5, r: Math.PI },
-            { id: 'forestEdge.tr_dummy4', prop: 'training_dummy_knight', x: 35.4, z: 19.5, r: Math.PI + 0.2 },
-            { id: 'forestEdge.tr_rack', prop: 'weapon_rack', x: 38.9, z: 20.0, r: -Math.PI / 2 },
-            { id: 'forestEdge.tr_target1', prop: 'archery_target', x: 29.2, z: 31.2, r: Math.PI },
-            { id: 'forestEdge.tr_target2', prop: 'archery_target', x: 32.0, z: 31.2, r: Math.PI },
-            { id: 'forestEdge.tr_target3', prop: 'archery_target', x: 34.8, z: 31.2, r: Math.PI },
             // Вейра, наставница лучников (NPC content/npcs/archer_mentor, Meshy Emerald Ranger master): у восточного края полигона рядом со стойкой с оружием, лицом на северо-запад к тропе; учит «Огненную стрелу» (лучнице, teacherByClass)
             { id: 'forestEdge.archer_mentor', prop: 'npc_archer_mentor', x: 40.0, z: 18.0, r: Math.PI + 0.9 },
             { id: 'forestEdge.gazebo', prop: 'gazebo', x: 25.5, z: -20.1, r: -0.41 },
@@ -2643,6 +2634,9 @@ window.LOCATIONS = {
                 { id: 'rl_corral', type: 'corral', x: 69.75, z: 35.5, r: -Math.PI / 2, W: 14, D: 11 },
                 // статусный загон в стиле Штормграда (town.js royalCorral): через дорогу от основного загона, южнее казармы; ворота на запад к дороге x = 78
                 { id: 'rl_corral_east', type: 'royalCorral', x: 94.0, z: 35.5, r: -Math.PI / 2, W: 15, D: 13 },
+                // Тренировочный полигон (2026-12-02): двор за казармой, по её ширине (z 6.4…22.5) от задней стены казармы (x≈95.5) до x = 110; передней стены нет — вход через сквозной проход казармы (z≈14.4), навеса нет.
+                // Над залом подвала (x 87.6…117.6, z −15…15): ограда блокирует только сетку поверхности (town.js blockRect), камера/подвал не затронуты.
+                { id: 'rl_barracks_yard', type: 'royalCorral', x: 102.75, z: 14.45, r: -Math.PI / 2, W: 16.1, D: 14.5, noFront: true, noShelter: true },
                 // Городская стена (town.js castleWall): 8 модулей по 5 м = 40 м, тонкая плоская; концы заходят в тело башен.
                 // Идёт строго на запад (z=50) от западной башни ворот (x≈51.7) до дозорной башни (x=10.8).
                 { id: 'rl_wall_gate_to_tower', type: 'castleWall', x: 51.3, z: 50.0, r: -Math.PI / 2, sections: 8 },
@@ -2820,7 +2814,17 @@ window.LOCATIONS = {
             { id: 'rl.corral_barrel_1', prop: 'cargo1_barrel_s1', x: 99.5, z: 41.8, r: 0.3, s: 1.0, yFrom: [71.0, 0.0] },
             { id: 'rl.corral_crate_1', prop: 'cargo1_crate_a', x: 98.7, z: 42.0, r: 0.15, s: 1.0, yFrom: [71.0, 0.0] },
             { id: 'rl.corral_barrel_2', prop: 'cargo1_barrel_s2', x: 86.7, z: 27.6, r: 0.5, s: 1.0, yFrom: [71.0, 0.0] },
-            { id: 'rl.corral_crate_2', prop: 'cargo1_crate_a', x: 86.7, z: 28.5, r: -0.3, s: 1.0, yFrom: [71.0, 0.0] }
+            { id: 'rl.corral_crate_2', prop: 'cargo1_crate_a', x: 86.7, z: 28.5, r: -0.3, s: 1.0, yFrom: [71.0, 0.0] },
+            // Тренировочный полигон за казармой (перенесён с Лесной опушки 2026-12-02), двор x 95.9…109.6, z 6.9…22.1; все объекты над залом подвала → over: препятствия только наверху.
+            // Стойка с оружием у северной стены лицом на юг; манекены попарно у северной и южной стен лицом к середине двора; мишени у восточной стены лицом на запад (дорожка по оси прохода казармы z 14.45)
+            { id: 'runeLands.tr_rack', prop: 'weapon_rack', x: 98.6, z: 8.2, r: 0.0, over: 'oldCellar' },
+            { id: 'runeLands.tr_dummy1', prop: 'training_dummy', x: 102.2, z: 9.3, r: 0.1, over: 'oldCellar' },
+            { id: 'runeLands.tr_dummy2', prop: 'training_dummy_knight', x: 105.6, z: 9.3, r: -0.1, over: 'oldCellar' },
+            { id: 'runeLands.tr_dummy3', prop: 'training_dummy_knight', x: 102.2, z: 19.6, r: Math.PI - 0.1, over: 'oldCellar' },
+            { id: 'runeLands.tr_dummy4', prop: 'training_dummy', x: 105.6, z: 19.6, r: Math.PI + 0.1, over: 'oldCellar' },
+            { id: 'runeLands.tr_target1', prop: 'archery_target', x: 108.3, z: 11.6, r: -Math.PI / 2, over: 'oldCellar' },
+            { id: 'runeLands.tr_target2', prop: 'archery_target', x: 108.3, z: 14.45, r: -Math.PI / 2, over: 'oldCellar' },
+            { id: 'runeLands.tr_target3', prop: 'archery_target', x: 108.3, z: 17.3, r: -Math.PI / 2, over: 'oldCellar' }
         ],
 
         creatures: [

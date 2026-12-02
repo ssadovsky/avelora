@@ -242,10 +242,6 @@
                 const bonus = skillDef.speedBonus !== undefined ? skillDef.speedBonus : 3.5;
                 c.moveSpeed = this.normalSpeed + bonus;
 
-                if (g.ui && g.ui.floatText) {
-                    g.ui.floatText(skillDef.mountedText || 'Верхом на лютоволке!', 'loot');
-                }
-
                 // Trigger small arrival poof / sparkles
                 this.spawnSummonVfx(c.position.x, groundY, c.position.z);
             });
