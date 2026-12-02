@@ -1060,7 +1060,7 @@
         window(dx0, dz0 + 0.05, 0, 7.3, 0.65);
 
         // ---------- нижний этаж: окна побольше. Фасад: дверь на террасу посередине, по окну с каждой стороны
-        const TD = 4.2, zF = HZ + TD, ZP = zF - 0.3;
+        const TD = cfg.TD || 4.2, zF = HZ + TD, ZP = zF - 0.3;        // TD — глубина террасы (cfg.TD), в игре 6.1
         window(-3.5, HZ + 0.02, 0, 1.95, 1.05); window(3.5, HZ + 0.02, 0, 1.95, 1.05);
         for (const x of [-4, 0, 4]) window(x, -HZ - 0.02, Math.PI, 2.0, 1.0);       // тыл
         for (const z of [-2.0, 2.0]) window(XL - 0.02, z, -Math.PI / 2, 2.0, 1.0);   // восточная стена
@@ -1103,11 +1103,14 @@
             for (const s of [-1, 1]) beam(x, 0.875, cz, 0.07, 0.09, dl, 0.8, { rx: s * a });
         };
         bayX(postsX[0] + 0.1, postsX[1] - 0.1, ZP); bayX(postsX[2] + 0.1, postsX[3] - 0.1, ZP);
-        for (const x of [-5.9, 5.9]) bayZ(HZ - 0.3, ZP - 0.1, x);                      // боковые перила врезаны в стену (х внутри её плоскости), щели у стены нет
+        const zm = (HZ + ZP) / 2;                                                       // боковые перила врезаны в стену (x внутри её плоскости), щели у стены нет; на середине — тонкая стойка
+        for (const x of [-5.9, 5.9]) { bayZ(HZ - 0.3, zm - 0.07, x); bayZ(zm + 0.07, ZP - 0.1, x); beam(x, 0.85, zm, 0.14, 1.0, 0.14, 0.8); }
         B.box(PL, 0, 0.125, zF + 0.2, 2.2, 0.25, 0.4, { uv: UVP });          // лестница посередине
         B.box(PL, 0, 0.06, zF + 0.7, 2.2, 0.12, 0.6, { uv: UVP });
-        B.box('slate', 0, 3.8, HZ + 2.375, WM + 0.9, 0.2, 4.85, { rx: 0.2, bottom: true });
-        beam(0, 3.36, zF + 0.52, WM + 0.95, 0.16, 0.18, 0.72);
+        // крыша террасы: от стены (z HZ+0.15, верх y 4.35) до свеса перед столбами (z zF+0.45, верх y 3.45)
+        const zW = HZ + 0.15, zE = zF + 0.45, yW = 4.35, yFr = 3.45, tAng = Math.atan2(yW - yFr, zE - zW);
+        B.box('slate', 0, (yW + yFr) / 2 - 0.1, (zW + zE) / 2, WM + 0.9, 0.2, Math.hypot(zE - zW, yW - yFr) + 0.2, { rx: tAng, bottom: true });
+        beam(0, yFr - 0.09, zE + 0.07, WM + 0.95, 0.16, 0.18, 0.72);
         rects.push(rect(postsX[0], postsX[1], ZP - 0.15, ZP + 0.15), rect(postsX[2], postsX[3], ZP - 0.15, ZP + 0.15), rect(-6.15, -5.85, HZ + 0.2, ZP), rect(5.85, 6.15, HZ + 0.2, ZP));
         rects.unshift(rect(XL - 0.35, XR + 0.35, -HZ - 0.4, HZ + 0.2));
         const platforms = [
