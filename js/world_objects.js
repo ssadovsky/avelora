@@ -377,6 +377,9 @@
                                 put(lx, lz, rad, sh.exact);
                             }
                         }
+                    } else if (sh.type === 'points') {
+                        // список точек [x, z] в локальных координатах модели (снято с геометрии: клетки, где есть что-то выше порога); r — радиус каждой
+                        sh.list.forEach(([lx, lz]) => put(lx, lz, rad, sh.exact));
                     } else if (sh.type === 'ring') {
                         const n = Math.max(8, Math.round(2 * Math.PI * sh.radius / step));
                         const gap = (sh.gapDeg || 0) * Math.PI / 180;

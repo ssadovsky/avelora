@@ -1,0 +1,6 @@
+{
+  "id": "npc_fangbound_warden",
+  "name": "Тарок",
+  "obstacle": 0.5,
+  "npc": "fangbound_warden"
+}

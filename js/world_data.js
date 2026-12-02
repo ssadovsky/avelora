@@ -905,6 +905,10 @@ window.LOCATIONS = {
                 },
                 // Ответвление к стоянке отшельника
                 { type: 'dirt', width: 2.2, points: [[86.0, -15.0], [85.0, -9.0], [82.0, -4.0]] },
+                // Север: тропа к Колючей пади (дикобразы) от поворота главной тропы у озера
+                { type: 'dirt', width: 2.2, points: [[32.0, -38.0], [40.0, -48.0], [52.0, -58.0], [62.0, -66.0]] },
+                // Север: тропа к Павианьей скале от главной тропы (перед лагерем ящеров)
+                { type: 'dirt', width: 2.2, points: [[-22.0, -22.0], [-20.0, -40.0], [-22.0, -52.0], [-22.0, -60.0]] },
                 // Ответвление к лагерю ящеров
                 {
                     type: 'dirt', width: 2.6,
@@ -997,6 +1001,12 @@ window.LOCATIONS = {
             { id: 'kopje_centre', type: 'rocks', x: -40.0, z: -22.0, radius: 7.0, count: 4, scaleMin: 0.9, scaleMax: 2.2, seed: 935 },
             { id: 'kopje_west', type: 'rocks', x: 100.0, z: -20.0, radius: 8.0, count: 4, scaleMin: 0.9, scaleMax: 2.2, seed: 942 },
             { id: 'kopje_se', type: 'rocks', x: -60.0, z: -66.0, radius: 8.0, count: 4, scaleMin: 0.9, scaleMax: 2.2, seed: 949 },
+            // Север (2026-12-02): Павианья скала (3 каменных гряды вокруг стаи) и Колючая падь (камни среди дикобразов)
+            { id: 'sv_baboon_rocks_w', type: 'rocks', x: -34.0, z: -78.0, radius: 4.0, count: 4, scaleMin: 1.0, scaleMax: 2.4, seed: 1301 },
+            { id: 'sv_baboon_rocks_e', type: 'rocks', x: -6.0, z: -78.0, radius: 4.0, count: 4, scaleMin: 1.0, scaleMax: 2.4, seed: 1302 },
+            { id: 'sv_baboon_rocks_n', type: 'rocks', x: -20.0, z: -80.0, radius: 3.0, count: 3, scaleMin: 1.2, scaleMax: 2.4, seed: 1303 },
+            { id: 'sv_quill_rocks_1', type: 'rocks', x: 62.0, z: -72.0, radius: 4.0, count: 4, scaleMin: 0.9, scaleMax: 1.8, seed: 1304 },
+            { id: 'sv_quill_rocks_2', type: 'rocks', x: 86.0, z: -62.0, radius: 4.0, count: 3, scaleMin: 0.9, scaleMax: 1.8, seed: 1305 },
             { id: 'kopje_east', type: 'rocks', x: -118.0, z: 48.0, radius: 9.0, count: 5, scaleMin: 0.9, scaleMax: 2.2, seed: 956 },
             { id: 'circle_rocks', type: 'rocks', x: -74.0, z: 70.0, radius: 10.0, count: 4, scaleMin: 0.9, scaleMax: 2.2, seed: 963 },
 
@@ -1092,7 +1102,24 @@ window.LOCATIONS = {
             { id: 'sv_air_elemental_2', type: 'air_elemental', x: -112.0, z: 54.0, r: 5.34, rank: 'normal' },
             { id: 'sv_air_elemental_3', type: 'air_elemental', x: -126.0, z: 38.0, r: 0.76, rank: 'normal' },
             { id: 'sv_air_elemental_4', type: 'air_elemental', x: -116.0, z: 20.0, r: 2.46, rank: 'normal' },
-            { id: 'sv_air_elemental_5', type: 'air_elemental', x: -130.0, z: 8.0, r: 4.16, rank: 'normal' }
+            { id: 'sv_air_elemental_5', type: 'air_elemental', x: -130.0, z: 8.0, r: 4.16, rank: 'normal' },
+
+            // Север: Колючая падь — дикобразы (дальники иглами, не агрессивные), квест sv_porcupines
+            { id: 'sv_porcupine_1', type: 'porcupine', x: 46.0, z: -70.0, r: 1.2 },
+            { id: 'sv_porcupine_2', type: 'porcupine', x: 54.0, z: -76.0, r: 4.2 },
+            { id: 'sv_porcupine_3', type: 'porcupine', x: 66.0, z: -68.0, r: 2.6 },
+            { id: 'sv_porcupine_4', type: 'porcupine', x: 72.0, z: -60.0, r: 5.4 },
+            { id: 'sv_porcupine_5', type: 'porcupine', x: 80.0, z: -72.0, r: 0.4 },
+            { id: 'sv_porcupine_6', type: 'porcupine', x: 64.0, z: -78.0, r: 3.3 },
+            { id: 'sv_porcupine_7', type: 'porcupine', x: 58.0, z: -62.0, r: 5.9 },
+            // Север: Павианья скала — стая (камни издали, укус вблизи) и вожак, квесты sv_baboons и sv_baboon_alpha (берутся вместе)
+            { id: 'sv_baboon_1', type: 'baboon', x: -30.0, z: -66.0, r: 1.0 },
+            { id: 'sv_baboon_2', type: 'baboon', x: -22.0, z: -62.0, r: 3.6 },
+            { id: 'sv_baboon_3', type: 'baboon', x: -12.0, z: -64.0, r: 5.1 },
+            { id: 'sv_baboon_4', type: 'baboon', x: -8.0, z: -68.0, r: 2.2 },
+            { id: 'sv_baboon_5', type: 'baboon', x: -26.0, z: -72.0, r: 4.4 },
+            { id: 'sv_baboon_6', type: 'baboon', x: -14.0, z: -72.0, r: 0.3 },
+            { id: 'sv_baboon_alpha', type: 'baboon_alpha', x: -20.0, z: -70.0, r: 3.14 }
         ],
 
         pickups: [],
@@ -1135,6 +1162,11 @@ window.LOCATIONS = {
             { id: 'savanna.lizard_drum_3', prop: 'lizard_drum', x: -109.0, z: -59.0, r: 1.94 },
             { id: 'savanna.lizard_totem_3', prop: 'lizard_totem', x: -112.0, z: -77.0, r: 0.0 },
             { id: 'savanna.bones_5', prop: 'bone_pile_2', x: -119.0, z: -64.5, r: 2.2 },
+            // Север: кости у Павианьей скалы и Колючей пади
+            { id: 'savanna.bones_baboon_1', prop: 'bone_pile_3', x: -17.0, z: -76.0, r: 1.9 },
+            { id: 'savanna.bones_baboon_2', prop: 'bone_pile_1', x: -28.0, z: -68.5, r: 4.1 },
+            { id: 'savanna.bones_porc_1', prop: 'bone_pile_5', x: 70.0, z: -68.0, r: 0.7 },
+            { id: 'savanna.log_porc_1', prop: 'fallen_log', x: 50.0, z: -66.0, r: 0.5, noObstacle: true, s: 2.0 },
 
             // Знамёна
             { id: 'savanna.lizard_banner_1', prop: 'lizard_banner', x: -88.0, z: -36.0, r: 3.14 },
@@ -1822,7 +1854,9 @@ window.LOCATIONS = {
             { id: 'primevalValley.kaira_fire',    prop: 'campfire',         x: -56.0, z: 10.5, r: 0.0, s: 1.2 },
             { id: 'primevalValley.kaira_log',     prop: 'fallen_log',       x: -58.2, z: 11.2, r: 0.45, s: 1.4 },
             { id: 'primevalValley.kaira_sacks',   prop: 'cargo1_sacks',     x: -54.5, z: 6.2, r: 0.5 },
-            { id: 'primevalValley.dragon_huntress', prop: 'npc_dragon_huntress', x: -54.2, z: 10.6, r: 0.25 }
+            { id: 'primevalValley.dragon_huntress', prop: 'npc_dragon_huntress', x: -54.2, z: 10.6, r: 0.25 },
+            // Тарок, Страж Клыка (NPC, content/npcs/fangbound_warden, Meshy Fangbound Warden): западный берег озера, лицом на запад к тропе от входа; только диалог, без квестов
+            { id: 'primevalValley.fangbound_warden', prop: 'npc_fangbound_warden', x: -30.0, z: 5.0, r: -Math.PI / 2 }
         ],
 
         creatures: [

@@ -1,0 +1,60 @@
+{
+  "id": "baboon",
+  "name": "Павиан",
+  "level": 14,
+  "rank": "normal",
+  "hp": 150,
+  "damage": [
+    9,
+    14
+  ],
+  "attackRange": 1.6,
+  "attackCooldown": 2.5,
+  "walkSpeed": 1.3,
+  "runSpeed": 5.8,
+  "behavior": "aggressive",
+  "aggroRadius": 9,
+  "leashRadius": 24,
+  "wanderRadius": 5,
+  "respawnMinutes": 6,
+  "hitRadius": 0.9,
+  "scale": 1.0,
+  "hpBarHeight": 1.9,
+  "tiltSpan": [
+    -0.5,
+    0.55,
+    0.25
+  ],
+  "gold": [
+    3,
+    7
+  ],
+  "xp": 75,
+  "statMultiplier": 0.75,
+  "ranged": {
+    "skill": "arrow",
+    "range": 11,
+    "speed": 17,
+    "dodge": 1.7,
+    "fromBone": "leg_FR_2",
+    "fromFwd": 0.15,
+    "vfx": {
+      "solid": "stone",
+      "solidSize": 1.8,
+      "color": "#8a7a66",
+      "core": "#b8aa94",
+      "size": 0.3,
+      "trail": 0,
+      "impactSparks": 8,
+      "impactRadius": 0.7,
+      "filaments": false,
+      "arcs": false
+    }
+  },
+  "drops": [
+    {
+      "item": "meat",
+      "count": 2
+    }
+  ]
+}

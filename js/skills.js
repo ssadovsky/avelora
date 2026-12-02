@@ -50,6 +50,11 @@
     'use strict';
 
     const MAX_PROJECTILES = 6;
+    // Общая геометрия/материалы твёрдых снарядов мобов (vfx.solid = 'quill' | 'stone'), один раз на все снаряды
+    const SOLID_QUILL_GEO = (() => { const g = new THREE.ConeGeometry(0.035, 0.7, 6); g.rotateX(Math.PI / 2); g.translate(0, 0, 0.1); return g; })();
+    const SOLID_QUILL_MAT = new THREE.MeshLambertMaterial({ color: 0xe6dcc0 });
+    const SOLID_STONE_GEO = (() => { const g = new THREE.IcosahedronGeometry(0.2, 0); g.scale(1.0, 0.8, 1.15); return g; })();
+    const SOLID_STONE_MAT = new THREE.MeshLambertMaterial({ color: 0x6f6459, flatShading: true });
     const MAX_IMPACTS = 9;      // + meteors of the fire rain
     const MAX_SPARKS = 360;
     const MAX_TRAIL_POINTS = 640;
@@ -1015,6 +1020,11 @@
                     filaments: boltLines(FILAMENTS, FILAMENT_SEGS)
                 };
                 root.add(p.shadeSprite, p.coreSprite, p.glowSprite, p.filaments);
+                // Твёрдые снаряды мобов (vfx.solid): игла дикобраза и камень павиана — настоящие меши вместо светящегося шара
+                p.quill = new THREE.Mesh(SOLID_QUILL_GEO, SOLID_QUILL_MAT); p.quill.visible = false;
+                p.stone = new THREE.Mesh(SOLID_STONE_GEO, SOLID_STONE_MAT); p.stone.visible = false;
+                p.solidMesh = null;
+                root.add(p.quill, p.stone);
                 projectiles.push(p);
             }
 
@@ -1137,6 +1147,13 @@
             p.filaments.material.color.copy(this._color);
             p.coreSprite.visible = p.glowSprite.visible = p.shadeSprite.visible = true;
             p.filaments.visible = vfx.filaments !== false;
+            p.quill.visible = p.stone.visible = false;
+            p.solidMesh = vfx.solid === 'quill' ? p.quill : (vfx.solid === 'stone' ? p.stone : null);
+            if (p.solidMesh) {
+                p.coreSprite.visible = p.glowSprite.visible = p.shadeSprite.visible = p.filaments.visible = false;
+                p.solidMesh.visible = true;
+                p.solidMesh.scale.setScalar(vfx.solidSize || 1);
+            }
             this.placeProjectileVisuals(p, 0);
         }
 
@@ -1173,6 +1190,7 @@
             p.filaments.material.color.copy(this._color);
             p.coreSprite.visible = p.glowSprite.visible = p.shadeSprite.visible = true;
             p.filaments.visible = vfx.filaments !== false; // fire / arrows: no lightning crackle
+            p.quill.visible = p.stone.visible = false; p.solidMesh = null;
             this.placeProjectileVisuals(p, 0);
         }
 
@@ -1621,7 +1639,7 @@
                 } else {
                     this.placeProjectileVisuals(p, delta);
                     // Shed a few tiny sparks while flying
-                    p.emit += delta * 45;
+                    p.emit += p.solidMesh ? 0 : delta * 45;
                     while (p.emit >= 1) {
                         p.emit -= 1;
                         this.addSpark(p.pos.x, p.pos.y, p.pos.z,
@@ -1633,13 +1651,25 @@
                 p.fade += delta;
                 if (p.fade >= TRAIL_FADE) { p.active = false; p.fading = false; p.targetCreature = null; return; }
             }
-            this.pushTrail(p, size);
+            if (!p.solidMesh) this.pushTrail(p, size);
         }
 
         placeProjectileVisuals(p, delta) {
             const vfx = p.def.vfx || {};
             const size = vfx.size || 0.55;
             const t = p.age;
+            if (p.solidMesh) {
+                const m = p.solidMesh;
+                m.position.copy(p.pos);
+                if (m === p.quill) {
+                    const tg = this._solidAim || (this._solidAim = new THREE.Vector3());
+                    tg.copy(p.pos).add(p.dir);
+                    m.lookAt(tg);
+                } else {
+                    m.rotation.x += delta * 9; m.rotation.z += delta * 6;
+                }
+                return;
+            }
             const pulse = 1 + 0.16 * Math.sin(t * 38 + p.seed) + 0.08 * Math.sin(t * 91 + p.seed * 3.1);
             p.coreSprite.position.copy(p.pos);
             p.coreSprite.scale.setScalar(size * 0.8 * pulse);
@@ -1691,6 +1721,7 @@
         impact(p, onGround) {
             const def = p.def;
             p.coreSprite.visible = p.glowSprite.visible = p.shadeSprite.visible = p.filaments.visible = false;
+            p.quill.visible = p.stone.visible = false;
             p.fading = true;
             p.fade = 0;
             this.spawnImpact(def, p.pos, p.color, onGround);
@@ -1952,6 +1983,7 @@
             r.projectiles.forEach(p => {
                 p.active = p.fading = false;
                 p.targetCreature = null;
+                p.quill.visible = p.stone.visible = false; p.solidMesh = null;
                 p.coreSprite.visible = p.glowSprite.visible = p.shadeSprite.visible = p.filaments.visible = false;
             });
             r.impacts.forEach(m => {

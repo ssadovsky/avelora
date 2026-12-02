@@ -1,0 +1,60 @@
+{
+  "id": "porcupine",
+  "name": "Дикобраз",
+  "level": 11,
+  "rank": "normal",
+  "hp": 120,
+  "damage": [
+    8,
+    12
+  ],
+  "attackRange": 1.4,
+  "attackCooldown": 2.2,
+  "walkSpeed": 1.0,
+  "runSpeed": 4.6,
+  "behavior": "retaliate",
+  "aggroRadius": 0,
+  "leashRadius": 18,
+  "wanderRadius": 6,
+  "respawnMinutes": 5,
+  "hitRadius": 1.0,
+  "scale": 1.0,
+  "hpBarHeight": 1.7,
+  "tiltSpan": [
+    -0.4,
+    0.4,
+    0.2
+  ],
+  "gold": [
+    2,
+    5
+  ],
+  "xp": 60,
+  "statMultiplier": 0.9,
+  "ranged": {
+    "skill": "arrow",
+    "range": 10,
+    "speed": 26,
+    "dodge": 1.5,
+    "fromBone": "head",
+    "fromFwd": 0.55,
+    "vfx": {
+      "solid": "quill",
+      "solidSize": 1.8,
+      "color": "#d9cfae",
+      "core": "#f2ead0",
+      "size": 0.2,
+      "trail": 0,
+      "impactSparks": 6,
+      "impactRadius": 0.5,
+      "filaments": false,
+      "arcs": false
+    }
+  },
+  "drops": [
+    {
+      "item": "meat",
+      "count": 2
+    }
+  ]
+}
