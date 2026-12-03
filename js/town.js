@@ -595,6 +595,45 @@
         M.dplank = dp ? std(dp, null, { roughness: 0.93 }) : M.plank;   // атлас досок настила пирсов/мостков (6 досок, box(..., { atlas: { row } }))
         const cb = imgTex('corralBeams', 0, true);
         M.cbeam = cb ? std(cb, null, { roughness: 0.85 }) : M.mbeam;    // атлас дубовых брусьев/досок нового загона (corral_beams.jpg)
+        const spk = imgTex('stallPlanks', 0, true);
+        M.splank = spk ? std(spk, null, { roughness: 0.88 }) : M.dplank;   // атлас 6 досок прилавков рынка (stall_planks.jpg, раскладка как deckPlanks)
+        // Рынок (2026-12-03): полосатые тенты лотков (awn0..3) и их фестончатые подзоры (awv0..3), вода фонтана площади
+        const AWN = [['#6c302a', '#cdc2a8'], ['#2f4566', '#cdc2a8'], ['#44583a', '#ccc2a8'], ['#86622c', '#d2c8ae']];
+        AWN.forEach((cc, k) => {
+            for (const val of [false, true]) {
+                const c = document.createElement('canvas'); c.width = 256; c.height = val ? 64 : 256;
+                const g = c.getContext('2d'), H = c.height;
+                for (let i = 0; i < 8; i++) { g.fillStyle = cc[i % 2]; g.fillRect(i * 32, 0, 32, H); }   // 8 полос по 0.25 м (текстура = 2 м)
+                const rr = mulberry32(31 + k * 7 + (val ? 3 : 0));
+                const im = g.getImageData(0, 0, 256, H), d = im.data;
+                for (let y = 0; y < H; y++) for (let x = 0; x < 256; x++) {   // ткань: нить, лёгкая выгоревшая неравномерность
+                    const i = (y * 256 + x) * 4, n = (rr() - 0.5) * 18 + ((x + y) % 3 === 0 ? -6 : 0) + ((y % 4) === 0 ? -5 : 0) - (val ? 0 : y / H * 14);
+                    d[i] = clamp255(d[i] + n); d[i + 1] = clamp255(d[i + 1] + n); d[i + 2] = clamp255(d[i + 2] + n);
+                }
+                g.putImageData(im, 0, 0);
+                if (val) {   // подзор: полосы + фестоны снизу (прозрачный вырез), тёмная кайма по верху
+                    g.fillStyle = 'rgba(40,24,12,0.45)'; g.fillRect(0, 0, 256, 5);
+                    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+                    for (let i = 0; i < 8; i++) { g.beginPath(); g.ellipse(i * 32 + 32, H + 2, 16, 22, 0, 0, Math.PI * 2); g.fill(); }
+                    g.globalCompositeOperation = 'source-over';
+                }
+                const t = toTexture(c, true); if (val) t.wrapT = THREE.ClampToEdgeWrapping;
+                T[(val ? 'awv' : 'awn') + k] = { map: t };
+                M[(val ? 'awv' : 'awn') + k] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, metalness: 0, vertexColors: true, side: THREE.DoubleSide, alphaTest: val ? 0.5 : 0 });
+            }
+        });
+        M.fwater = new THREE.MeshStandardMaterial({ color: 0x0a2230, roughness: 0.05, metalness: 0.3, emissive: 0x02080c, vertexColors: true, transparent: true, opacity: 0.93 });
+        {   // струи перелива: вертикальные полупрозрачные нити (u — по кругу, v — вниз по струе)
+            const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+            const g = c.getContext('2d'), rr = mulberry32(77);
+            for (let i = 0; i < 70; i++) {
+                const x = rr() * 128, w = 1 + rr() * 3, a = 0.15 + rr() * 0.55;
+                const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, `rgba(230,245,250,${a})`); gr.addColorStop(1, `rgba(200,230,240,${a * 0.6})`);
+                g.fillStyle = gr; g.fillRect(x, 0, w, 128);
+            }
+            const t = toTexture(c, true); T.fwfall = { map: t };
+            M.fwfall = new THREE.MeshStandardMaterial({ map: t, color: 0xdff2f8, roughness: 0.05, metalness: 0, emissive: 0x20404c, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
+        }
         M.vshingle = vs ? std(vs, null, { roughness: 0.9 }) : M.slate;
         M.vdoor = vd ? new THREE.MeshStandardMaterial({ map: vd, roughness: 0.8, metalness: 0, vertexColors: true, emissive: 0x2a1806, emissiveMap: vd, emissiveIntensity: 0.2 }) : M.wood;
         M.vwin = vw ? new THREE.MeshStandardMaterial({ map: vw, roughness: 0.8, metalness: 0, vertexColors: true, emissive: 0x3a2508, emissiveMap: vw, emissiveIntensity: 0.35 }) : M.glass;
@@ -2267,8 +2306,129 @@
         return { rects: [], platform: null, platforms, w: W, d: D, h: 0.7 };
     }
 
-    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, buildTempleGate };
-    const CAMERA_BLOCK = { seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'] };
+    // ------------------------------------------------------------------ рынок: торговый лоток (2026-12-03)
+    // Фасад (покупатель) — локальный +Z. Четыре столба из дубового бруса (cbeam), наклонный полосатый тент (awn0..3, cfg.v)
+    // с фестончатым подзором спереди, тканевая задняя стенка, дощатый прилавок (верх 0.95 м) и полки сзади с мелким товаром.
+    // Товар на прилавке — пропы в world_data (dy 0.95). rects: весь лоток; покупатель стоит перед прилавком.
+    function buildMarketStall(B, cfg) {
+        const W = cfg.W || 4.4, D = cfg.D || 2.6, V = ((cfg.v || 0) % 4 + 4) % 4, AW = 'awn' + V, AV = 'awv' + V;
+        const hw = W / 2, hd = D / 2, HF = cfg.HF || 2.9, HB = cfg.HB || 2.35, TOP = 0.95, OV = 0.75;
+        const P = 0.16, zF = hd - 0.1, zB = -hd + 0.1, run = zF - zB, ang = Math.atan2(HB - HF, run), Lr = Math.hypot(run, HB - HF);
+        const bm = (cx, cy, cz, sx, sy, sz, o) => B.box('cbeam', cx, cy, cz, sx, sy, sz, Object.assign({ atlas: { row: o && o.row !== undefined ? o.row : 2, ax: sy > sx && sy > sz ? 1 : (sz > sx ? 2 : 0), beam: true }, t: 1.0, bottom: true }, o || {}));
+        // столбы (на 0.12 м в землю — без стыка граней на уровне земли)
+        for (const sx of [-1, 1]) {
+            bm(sx * (hw - 0.1), (HF - 0.12) / 2, zF, P, HF + 0.12, P, { jit: 0.12, rz: (B.rnd() - 0.5) * 0.02 });
+            bm(sx * (hw - 0.1), (HB - 0.12) / 2, zB, P, HB + 0.12, P, { jit: 0.12, rz: (B.rnd() - 0.5) * 0.02 });
+        }
+        // обвязка: передняя и задняя перекладины, боковые — по уклону тента
+        bm(0, HF - 0.07, zF, W - 0.04, 0.13, 0.12, { t: 0.92 });
+        bm(0, HB - 0.07, zB, W - 0.04, 0.13, 0.12, { t: 0.92 });
+        for (const sx of [-1, 1]) bm(sx * (hw - 0.1), (HF + HB) / 2 - 0.07, (zF + zB) / 2, 0.11, 0.12, Lr, { rx: ang, t: 0.9 });
+        // тент: от задней перекладины до выноса OV перед прилавком, чуть шире лотка
+        const yAt = (z) => HB + (HF - HB) * (z - zB) / run + 0.015;
+        const z0 = zB - 0.18, z1 = zF + OV, zc = (z0 + z1) / 2;
+        B.box(AW, 0, yAt(zc), zc, W + 0.3, 0.03, (z1 - z0) / Math.cos(ang), { rx: ang, bottom: true });
+        // подзор с фестонами спереди и по бокам выноса: прямоугольники с текстурой awvN (u — вдоль, по 2 м на текстуру, как полосы тента)
+        const buf = B.buf(AV);
+        const quad = (pts, n, u0, u1) => {   // pts: 4 угла (низ-лево, низ-право, верх-право, верх-лево) в локальных координатах
+            const Nn = B.N(n[0], n[1], n[2]), uv = [[u0, 0], [u1, 0], [u1, 1], [u0, 1]], idx = [];
+            pts.forEach((p, i) => { const w = B.T(p[0], p[1], p[2]); idx.push(buf.vert(w[0], w[1], w[2], Nn[0], Nn[1], Nn[2], uv[i][0], uv[i][1], 1, 1, 1)); });
+            buf.i.push(idx[0], idx[1], idx[2], idx[0], idx[2], idx[3]);
+        };
+        const VH = 0.34, yf = yAt(z1) - 0.01, xe = (W + 0.3) / 2 - 0.01;
+        quad([[-xe, yf - VH, z1], [xe, yf - VH, z1], [xe, yf, z1], [-xe, yf, z1]], [0, 0, 1], -xe / TEX_M, xe / TEX_M);
+        for (const sx of [-1, 1]) {   // боковые подзоры вдоль выноса: верх идёт по уклону тента
+            const za = zF + 0.02, ya = yAt(za) - 0.01;
+            quad([[sx * xe, ya - VH, za], [sx * xe, yf - VH, z1], [sx * xe, yf, z1], [sx * xe, ya, za]], [sx, 0, 0], 0, (z1 - za) / TEX_M);
+        }
+        // задняя стенка из той же ткани (вертикальные полосы), низ на 0.9 м — ниже полки
+        if (cfg.back !== false) B.box(AW, 0, (0.55 + HB - 0.14) / 2, zB - 0.1, W - 0.2, HB - 0.14 - 0.55, 0.03, { bottom: true });
+        // прилавок: короб из горизонтальных досок (атлас stallPlanks, splank) — спереди, сзади, по бокам по 3 доски, столешница из 3 досок
+        const cz = zF - 0.42, cd = 0.72, cw = W - 2 * 0.1 - P;
+        const pl = (cx, cy, cz2, sx, sy, sz, ax, t) => B.box('splank', cx, cy, cz2, sx, sy, sz, { atlas: { row: Math.floor(B.rnd() * 6), ax, beam: true, fu: B.rnd() < 0.5, fv: B.rnd() < 0.5 }, t: (t || 1) * (0.74 + B.rnd() * 0.12), bottom: true });
+        const NP = 3, ph = (TOP - 0.06 + 0.04) / NP, PT = 0.045;
+        for (let k = 0; k < NP; k++) {
+            const y = -0.04 + ph * (k + 0.5);
+            pl(0, y, cz + cd / 2 - PT / 2, cw, ph - 0.012, PT, 0);                     // перед (к покупателю)
+            pl(0, y, cz - cd / 2 + PT / 2, cw, ph - 0.012, PT, 0, 0.85);               // зад (сторона продавца)
+            for (const sx of [-1, 1]) pl(sx * (cw / 2 - PT / 2), y, cz, PT, ph - 0.012, cd - 2 * PT - 0.004, 2, 0.95);   // бока
+        }
+        const tw = (cd + 0.12) / 3;
+        for (let k = 0; k < 3; k++) pl(0, TOP - 0.03, cz - (cd + 0.12) / 2 + tw * (k + 0.5), cw + 0.14, 0.06, tw - 0.01, 0);   // столешница
+        // полки у задней стенки: две доски на кронштейнах, мелкий товар (банки, свёртки, коробочки) — по варианту
+        const sz = zB + 0.32, SD = 0.42;
+        for (const y of [0.78, 1.38]) {
+            B.box('splank', 0, y, sz, W - 0.5, 0.05, SD, { atlas: { row: Math.floor(B.rnd() * 6), beam: true, fu: B.rnd() < 0.5 }, t: 0.76, bottom: true });
+            for (const sx of [-1, 1]) bm(sx * (hw - 0.45), y - 0.11, sz, 0.08, 0.17, SD - 0.06, { t: 0.8 });
+        }
+        for (const sx of [-1, 1]) bm(sx * (hw - 0.45), 0.36, sz + SD / 2 - 0.06, 0.08, 0.84, 0.08, { t: 0.8 });   // ножки полок
+        const pick = (a) => a[Math.floor(B.rnd() * a.length)];
+        const GOODS = [   // sRGB-цвета товара (в вершины — линейные)
+            [[0.58, 0.62, 0.64], [0.72, 0.73, 0.72], [0.45, 0.5, 0.52]],          // рыбник: бочонки соли, серебро
+            [[0.6, 0.38, 0.25], [0.7, 0.5, 0.32], [0.3, 0.42, 0.58]],            // гончар: глина, глазурь
+            [[0.45, 0.58, 0.22], [0.82, 0.55, 0.16], [0.66, 0.16, 0.12]],        // зеленщик: зелень, тыквы, яблоки
+            [[0.85, 0.78, 0.55], [0.48, 0.34, 0.2], [0.75, 0.56, 0.28]]          // свечник/канатчик: воск, пенька
+        ][V].map(c => c.map(v => Math.pow(v, 2.2)));
+        for (const y of [0.805, 1.405]) {
+            let x = -(W - 0.5) / 2 + 0.16;
+            while (x < (W - 0.5) / 2 - 0.16) {
+                const k = B.rnd(), col = pick(GOODS);
+                if (k < 0.55) { const r = 0.06 + B.rnd() * 0.05, h = 0.12 + B.rnd() * 0.16; B.cyl('cloth_p', x, y, sz + (B.rnd() - 0.5) * 0.12, r, r * 0.8, h, 8, { t: col }); B.cyl('cloth_p', x, y + h, sz, r * 0.8, r * 0.35, 0.04, 8, { t: [col[0] * 0.8, col[1] * 0.8, col[2] * 0.8] }); x += 2 * r + 0.06; }
+                else { const s = 0.14 + B.rnd() * 0.12; B.box('cloth_p', x + s / 2 - 0.07, y + s * 0.35, sz, s, s * 0.7, 0.22, { t: col, ry: (B.rnd() - 0.5) * 0.3 }); x += s + 0.06; }
+            }
+        }
+        const rects = [{ x0: -hw - 0.05, x1: hw + 0.05, z0: -hd - 0.15, z1: hd + 0.05 }];
+        return { rects, platform: null, w: W, d: D, h: HB };
+    }
+
+    // ------------------------------------------------------------------ площадь: фонтан (2026-12-03)
+    // Круглая чаша из камня домов (mstone, кромка mplinth) на низкой плите; в центре столб с двумя чашами и рунным кристаллом,
+    // переливы — полупрозрачные «юбки» воды (fwfall). Профили вращения (lathe): обход профиля так, чтобы снаружи было справа.
+    function buildFountain(B, cfg) {
+        const R = cfg.R || 3.2, SEG = 40;
+        const lathe = (mat, prof, segs, o) => {
+            const b = B.buf(mat), col = B.tint(o), us = 1 / TEX_M;
+            let acc = 0;
+            for (let k = 0; k < prof.length - 1; k++) {
+                const [r0, y0] = prof[k], [r1, y1] = prof[k + 1], dr = r1 - r0, dy = y1 - y0, L = Math.hypot(dr, dy);
+                if (L < 1e-6) continue;
+                const nr = dy / L, ny = -dr / L, base = [];
+                for (let i = 0; i <= segs; i++) {
+                    const th = i / segs * Math.PI * 2, c = Math.cos(th), s = Math.sin(th);
+                    for (const [rr, yy, vv] of [[r0, y0, acc], [r1, y1, acc + L]]) {
+                        const P = B.T(c * rr, yy, s * rr), Nn = B.N(c * nr, ny, s * nr);
+                        base.push(b.vert(P[0], P[1], P[2], Nn[0], Nn[1], Nn[2], th * Math.max(r0, r1, 0.3) * us, vv * us, col[0], col[1], col[2]));
+                    }
+                }
+                for (let i = 0; i < segs; i++) { const a = 2 * i, bb = a + 1, c2 = a + 2, d = a + 3; b.i.push(base[a], base[d], base[c2], base[a], base[bb], base[d]); }
+                acc += L;
+            }
+        };
+        // плита-основание (верх +0.05) и ступень-бордюр
+        lathe('mplinth', [[R + 0.95, -0.25], [R + 0.95, 0.05], [0.01, 0.05]], SEG, { t: 0.92 });
+        // чаша: наружная стенка, кромка, внутренняя стенка, дно (под водой)
+        lathe('mstone', [[R, -0.1], [R, 0.52]], SEG, { t: 1.0 });
+        lathe('mplinth', [[R, 0.52], [R + 0.06, 0.56], [R + 0.06, 0.66], [R - 0.02, 0.7], [R - 0.38, 0.7], [R - 0.42, 0.64]], SEG, { t: 1.05 });
+        lathe('mstone', [[R - 0.42, 0.64], [R - 0.42, 0.12], [0.62, 0.12]], SEG, { t: 0.7 });
+        lathe('fwater', [[R - 0.42, 0.46], [0.6, 0.46]], SEG);
+        // центральный столб, нижняя чаша, ножка, верхняя чаша, кристалл
+        lathe('mplinth', [[0.62, 0.12], [0.62, 0.4], [0.5, 0.5], [0.34, 0.56], [0.3, 0.75], [0.27, 1.25], [0.34, 1.32]], 20, { t: 1.0 });
+        lathe('mplinth', [[0.34, 1.32], [0.9, 1.45], [1.32, 1.62], [1.44, 1.72], [1.44, 1.8], [1.36, 1.82], [1.0, 1.66], [0.4, 1.6]], 28, { t: 1.08 });
+        lathe('fwater', [[1.3, 1.74], [0.3, 1.74]], 28);
+        lathe('mplinth', [[0.24, 1.6], [0.2, 2.0], [0.18, 2.35], [0.26, 2.42]], 16, { t: 1.0 });
+        lathe('mplinth', [[0.26, 2.42], [0.6, 2.58], [0.8, 2.7], [0.8, 2.76], [0.72, 2.78], [0.5, 2.68], [0.2, 2.65]], 20, { t: 1.08 });
+        lathe('fwater', [[0.7, 2.73], [0.2, 2.73]], 20);
+        lathe('rune', [[0.01, 2.72], [0.17, 2.98], [0.13, 3.32], [0.01, 3.55]], 6);
+        // переливы: из верхней чаши в нижнюю и из нижней в бассейн
+        lathe('fwfall', [[0.81, 2.74], [0.9, 2.45], [0.96, 2.1], [0.98, 1.74]], 28);
+        lathe('fwfall', [[1.45, 1.78], [1.6, 1.45], [1.72, 1.0], [1.76, 0.46]], 32);
+        const r = R + 0.1, q = R * 0.62;
+        const rects = [{ x0: -r, x1: r, z0: -q, z1: q }, { x0: -q, x1: q, z0: -r, z1: r }];
+        return { rects, platform: null, w: 2 * R, d: 2 * R, h: 3.6 };
+    }
+
+    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, marketStall: buildMarketStall, fountain: buildFountain, buildTempleGate };
+    const CAMERA_BLOCK = { seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'], marketStall: [], fountain: [] };
 
     // ------------------------------------------------------------------ менеджер локации
     class AveloraTown {
