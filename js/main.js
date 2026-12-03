@@ -4256,6 +4256,7 @@ class AveloraGame {
         if (this.waterfall) {
             this.waterfall.update(delta);
         }
+        if (this.town && this.town.update) this.town.update(delta);   // town.js: вода фонтана (время шейдеров)
         if (this.grottos && this.grottos.length) {
             this.grottos.forEach(g => g.update(delta));
         }

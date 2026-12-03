@@ -622,18 +622,96 @@
                 M[(val ? 'awv' : 'awn') + k] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, metalness: 0, vertexColors: true, side: THREE.DoubleSide, alphaTest: val ? 0.5 : 0 });
             }
         });
-        M.fwater = new THREE.MeshStandardMaterial({ color: 0x0a2230, roughness: 0.05, metalness: 0.3, emissive: 0x02080c, vertexColors: true, transparent: true, opacity: 0.93 });
-        {   // струи перелива: вертикальные полупрозрачные нити (u — по кругу, v — вниз по струе)
-            const c = document.createElement('canvas'); c.width = 128; c.height = 128;
-            const g = c.getContext('2d'), rr = mulberry32(77);
-            for (let i = 0; i < 70; i++) {
-                const x = rr() * 128, w = 1 + rr() * 3, a = 0.15 + rr() * 0.55;
-                const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, `rgba(230,245,250,${a})`); gr.addColorStop(1, `rgba(200,230,240,${a * 0.6})`);
-                g.fillStyle = gr; g.fillRect(x, 0, w, 128);
-            }
-            const t = toTexture(c, true); T.fwfall = { map: t };
-            M.fwfall = new THREE.MeshStandardMaterial({ map: t, color: 0xdff2f8, roughness: 0.05, metalness: 0, emissive: 0x20404c, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
-        }
+        // Вода фонтана (2026-12-03, как у водопада waterfall.js): шейдеры без освещения, всё движение — в шейдере по SHARED.time (AveloraTown.update).
+        // fwater: гладь; color атрибут вершин = (локальный x, локальный z, радиус падения струи) — от него расходится рябь и пена.
+        // fwfall: перелив; color.r = доля пути струи сверху вниз (0…1), uv — метры по кругу / вдоль струи.
+        // fspray: брызги — точки, полёт по параболе в вершинном шейдере.
+        const WGL = `
+            float fw_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+            float fw_noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+                return mix(mix(fw_hash(i), fw_hash(i + vec2(1.0, 0.0)), f.x), mix(fw_hash(i + vec2(0.0, 1.0)), fw_hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+            float fw_fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 3; i++) { v += a * fw_noise(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }`;
+        const TIME = SHARED.time = { value: 0 };
+        const wmat = (vs, fs, o) => new THREE.ShaderMaterial(Object.assign({
+            uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]),
+            vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, fog: true
+        }, o || {}));
+        M.fwater = wmat(`
+            attribute vec3 color;
+            varying vec3 vC; varying vec3 vViewW;
+            #include <fog_pars_vertex>
+            void main() { vC = color; vec4 wp = modelMatrix * vec4(position, 1.0); vViewW = cameraPosition - wp.xyz;
+                vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
+                #include <fog_vertex>
+            }`, `
+            uniform float uTime;
+            varying vec3 vC; varying vec3 vViewW;
+            #include <fog_pars_fragment>
+            ${WGL}
+            void main() {
+                vec2 m = vC.xy; float d = length(m), land = vC.z, dl = abs(d - land);
+                float rip = sin(dl * 16.0 - uTime * 6.0) * exp(-dl * 2.2);                       // кольца от места падения струи
+                float n = fw_fbm(m * 1.7 + vec2(uTime * 0.25, -uTime * 0.18));
+                float foam = exp(-dl * 9.0) * (0.55 + 0.6 * fw_fbm(m * 5.0 + uTime * 1.3));       // белая вода у падения
+                vec3 deep = vec3(0.05, 0.16, 0.21), light = vec3(0.22, 0.42, 0.48);
+                vec3 col = mix(deep, light, clamp(n * 0.8 + rip * 0.22, 0.0, 1.0));
+                vec3 V = normalize(vViewW); float fres = pow(1.0 - abs(V.y), 3.0);
+                col += vec3(0.28, 0.36, 0.40) * fres;
+                float spark = pow(fw_noise(m * 7.0 + vec2(uTime * 0.8, -uTime * 0.6)), 22.0) * (0.6 + rip * 0.4);
+                col = mix(col, vec3(0.9, 0.96, 1.0), clamp(foam * 0.8 + spark, 0.0, 1.0));
+                gl_FragColor = vec4(col, 0.94);
+                #include <fog_fragment>
+            }`, { depthWrite: true });
+        M.fwfall = wmat(`
+            attribute vec3 color;
+            varying vec2 vUv; varying float vAlong; varying vec3 vNormalW; varying vec3 vViewW;
+            #include <fog_pars_vertex>
+            void main() { vUv = uv; vAlong = color.r; vec4 wp = modelMatrix * vec4(position, 1.0);
+                vNormalW = normalize(mat3(modelMatrix) * normal); vViewW = cameraPosition - wp.xyz;
+                vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
+                #include <fog_vertex>
+            }`, `
+            uniform float uTime;
+            varying vec2 vUv; varying float vAlong; varying vec3 vNormalW; varying vec3 vViewW;
+            #include <fog_pars_fragment>
+            ${WGL}
+            void main() {
+                vec2 m = vUv * ${TEX_M.toFixed(1)};                                                 // метры: x — по кругу, y — вниз по струе
+                float flow = m.y - uTime * 2.6;
+                float n1 = fw_fbm(vec2(m.x * 3.0, flow * 1.4)), n2 = fw_fbm(vec2(m.x * 8.0 + 5.3, flow * 3.2));
+                float streak = smoothstep(0.36, 0.8, n1 * 0.55 + n2 * 0.45);
+                float head = smoothstep(0.0, 0.12, vAlong), tail = smoothstep(0.72, 1.0, vAlong);
+                float foam = clamp(streak * 0.7 + tail * (0.5 + 0.6 * n2), 0.0, 1.0);
+                vec3 col = mix(mix(vec3(0.2, 0.4, 0.46), vec3(0.58, 0.78, 0.84), n1), vec3(0.93, 0.97, 1.0), foam);
+                vec3 N = normalize(vNormalW), V = normalize(vViewW);
+                col += vec3(0.1, 0.13, 0.15) * pow(1.0 - abs(dot(N, V)), 2.0);
+                float a = 0.85 * head * (0.32 + 0.68 * max(streak, foam));
+                if (a < 0.02) discard;
+                gl_FragColor = vec4(col, a);
+                #include <fog_fragment>
+            }`, { side: THREE.DoubleSide });
+        M.fspray = wmat(`
+            uniform float uTime, uPixelScale;
+            attribute vec3 aVel; attribute float aPhase, aLife, aSize, aFloor;
+            varying float vAlpha;
+            #include <fog_pars_vertex>
+            void main() {
+                float t = mod(uTime + aPhase * aLife, aLife), k = t / aLife;
+                vec3 p = position + aVel * t; p.y -= 4.9 * t * t; p.y = max(p.y, aFloor);
+                vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+                gl_Position = projectionMatrix * mvPosition;
+                gl_PointSize = aSize * (1.0 + 0.8 * k) * uPixelScale / max(1.0, -mvPosition.z);
+                vAlpha = smoothstep(0.0, 0.1, k) * (1.0 - smoothstep(0.5, 1.0, k));
+                #include <fog_vertex>
+            }`, `
+            varying float vAlpha;
+            #include <fog_pars_fragment>
+            void main() { vec2 c = gl_PointCoord - 0.5; float r2 = dot(c, c) * 4.0; if (r2 > 1.0) discard;
+                gl_FragColor = vec4(0.94, 0.97, 1.0, exp(-r2 * 3.0) * vAlpha * 0.75);
+                #include <fog_fragment>
+            }`);
+        M.fspray.uniforms.uPixelScale = { value: 800 };
+        for (const k of ['fwater', 'fwfall', 'fspray']) M[k].uniforms.uTime = TIME;
         M.vshingle = vs ? std(vs, null, { roughness: 0.9 }) : M.slate;
         M.vdoor = vd ? new THREE.MeshStandardMaterial({ map: vd, roughness: 0.8, metalness: 0, vertexColors: true, emissive: 0x2a1806, emissiveMap: vd, emissiveIntensity: 0.2 }) : M.wood;
         M.vwin = vw ? new THREE.MeshStandardMaterial({ map: vw, roughness: 0.8, metalness: 0, vertexColors: true, emissive: 0x3a2508, emissiveMap: vw, emissiveIntensity: 0.35 }) : M.glass;
@@ -2388,7 +2466,8 @@
         const R = cfg.R || 3.2, SEG = 40;
         const lathe = (mat, prof, segs, o) => {
             const b = B.buf(mat), col = B.tint(o), us = 1 / TEX_M;
-            let acc = 0;
+            let acc = 0, total = 0;
+            for (let k = 0; k < prof.length - 1; k++) total += Math.hypot(prof[k + 1][0] - prof[k][0], prof[k + 1][1] - prof[k][1]);
             for (let k = 0; k < prof.length - 1; k++) {
                 const [r0, y0] = prof[k], [r1, y1] = prof[k + 1], dr = r1 - r0, dy = y1 - y0, L = Math.hypot(dr, dy);
                 if (L < 1e-6) continue;
@@ -2397,7 +2476,8 @@
                     const th = i / segs * Math.PI * 2, c = Math.cos(th), s = Math.sin(th);
                     for (const [rr, yy, vv] of [[r0, y0, acc], [r1, y1, acc + L]]) {
                         const P = B.T(c * rr, yy, s * rr), Nn = B.N(c * nr, ny, s * nr);
-                        base.push(b.vert(P[0], P[1], P[2], Nn[0], Nn[1], Nn[2], th * Math.max(r0, r1, 0.3) * us, vv * us, col[0], col[1], col[2]));
+                        const cc = o && o.cf ? o.cf(c * rr, s * rr, vv / total) : col;   // cf: свой «цвет» вершины (данные для шейдера воды)
+                        base.push(b.vert(P[0], P[1], P[2], Nn[0], Nn[1], Nn[2], th * Math.max(r0, r1, 0.3) * us, vv * us, cc[0], cc[1], cc[2]));
                     }
                 }
                 for (let i = 0; i < segs; i++) { const a = 2 * i, bb = a + 1, c2 = a + 2, d = a + 3; b.i.push(base[a], base[d], base[c2], base[a], base[bb], base[d]); }
@@ -2410,22 +2490,51 @@
         lathe('mstone', [[R, -0.1], [R, 0.52]], SEG, { t: 1.0 });
         lathe('mplinth', [[R, 0.52], [R + 0.06, 0.56], [R + 0.06, 0.66], [R - 0.02, 0.7], [R - 0.38, 0.7], [R - 0.42, 0.64]], SEG, { t: 1.05 });
         lathe('mstone', [[R - 0.42, 0.64], [R - 0.42, 0.12], [0.62, 0.12]], SEG, { t: 0.7 });
-        lathe('fwater', [[R - 0.42, 0.46], [0.6, 0.46]], SEG);
+        lathe('fwater', [[R - 0.42, 0.46], [0.6, 0.46]], SEG, { cf: (x, z) => [x, z, 1.76] });
         // центральный столб, нижняя чаша, ножка, верхняя чаша, кристалл
         lathe('mplinth', [[0.62, 0.12], [0.62, 0.4], [0.5, 0.5], [0.34, 0.56], [0.3, 0.75], [0.27, 1.25], [0.34, 1.32]], 20, { t: 1.0 });
         lathe('mplinth', [[0.34, 1.32], [0.9, 1.45], [1.32, 1.62], [1.44, 1.72], [1.44, 1.8], [1.36, 1.82], [1.0, 1.66], [0.4, 1.6]], 28, { t: 1.08 });
-        lathe('fwater', [[1.3, 1.74], [0.3, 1.74]], 28);
+        lathe('fwater', [[1.3, 1.74], [0.3, 1.74]], 28, { cf: (x, z) => [x, z, 0.98] });
         lathe('mplinth', [[0.24, 1.6], [0.2, 2.0], [0.18, 2.35], [0.26, 2.42]], 16, { t: 1.0 });
         lathe('mplinth', [[0.26, 2.42], [0.6, 2.58], [0.8, 2.7], [0.8, 2.76], [0.72, 2.78], [0.5, 2.68], [0.2, 2.65]], 20, { t: 1.08 });
-        lathe('fwater', [[0.7, 2.73], [0.2, 2.73]], 20);
+        lathe('fwater', [[0.7, 2.73], [0.2, 2.73]], 20, { cf: (x, z) => [x, z, 0.15] });
         lathe('rune', [[0.01, 2.72], [0.17, 2.98], [0.13, 3.32], [0.01, 3.55]], 6);
         // переливы: из верхней чаши в нижнюю и из нижней в бассейн
-        lathe('fwfall', [[0.81, 2.74], [0.9, 2.45], [0.96, 2.1], [0.98, 1.74]], 28);
-        lathe('fwfall', [[1.45, 1.78], [1.6, 1.45], [1.72, 1.0], [1.76, 0.46]], 32);
+        lathe('fwfall', [[0.81, 2.74], [0.9, 2.45], [0.96, 2.1], [0.98, 1.74]], 28, { cf: (x, z, t) => [t, 0, 0] });
+        lathe('fwfall', [[1.45, 1.78], [1.6, 1.45], [1.72, 1.0], [1.76, 0.46]], 32, { cf: (x, z, t) => [t, 0, 0] });
+        // брызги у мест падения струй: точки (мир), всё движение в шейдере fspray
+        const pos = [], vel = [], ph = [], life = [], size = [], floor = [];
+        const ring = (n, rr, y, up, sz) => { for (let i = 0; i < n; i++) {
+            const th = B.rnd() * Math.PI * 2, c = Math.cos(th), s = Math.sin(th), r1 = rr + (B.rnd() - 0.5) * 0.12;
+            const P = B.T(c * r1, y + 0.02, s * r1), out = (B.rnd() - 0.35) * 0.9, V = B.N(c * out, 0, s * out);
+            pos.push(P[0], P[1], P[2]); vel.push(V[0] + (B.rnd() - 0.5) * 0.3, up * (0.55 + B.rnd() * 0.6), V[2] + (B.rnd() - 0.5) * 0.3);
+            ph.push(B.rnd()); life.push(0.35 + B.rnd() * 0.4); size.push(sz * (0.6 + B.rnd() * 0.8)); floor.push(P[1] - 0.02);
+        } };
+        ring(cfg.spray === undefined ? 110 : cfg.spray, 1.76, 0.46, 1.6, 0.11);
+        ring(cfg.spray === undefined ? 55 : Math.round(cfg.spray / 2), 0.98, 1.74, 1.2, 0.08);
+        const objects = [];
+        if (pos.length) {
+            const g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+            g.setAttribute('aVel', new THREE.Float32BufferAttribute(vel, 3));
+            g.setAttribute('aPhase', new THREE.Float32BufferAttribute(ph, 1));
+            g.setAttribute('aLife', new THREE.Float32BufferAttribute(life, 1));
+            g.setAttribute('aSize', new THREE.Float32BufferAttribute(size, 1));
+            g.setAttribute('aFloor', new THREE.Float32BufferAttribute(floor, 1));
+            const C = B.T(0, 1.4, 0); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(C[0], C[1], C[2]), 3.5);
+            const mat = SHARED.mats.fspray, pts = new THREE.Points(g, mat);
+            pts.name = 'fspray'; pts.renderOrder = 5;
+            pts.onBeforeRender = (renderer, scene, camera) => {   // размер точки в пикселях — по высоте холста и fov
+                const h = renderer.getDrawingBufferSize(_v2).y;
+                mat.uniforms.uPixelScale.value = h / (2 * Math.tan((camera.fov || 45) * Math.PI / 360));
+            };
+            objects.push(pts);
+        }
         const r = R + 0.1, q = R * 0.62;
         const rects = [{ x0: -r, x1: r, z0: -q, z1: q }, { x0: -q, x1: q, z0: -r, z1: r }];
-        return { rects, platform: null, w: 2 * R, d: 2 * R, h: 3.6 };
+        return { rects, platform: null, w: 2 * R, d: 2 * R, h: 3.6, objects };
     }
+    const _v2 = new THREE.Vector2();
 
     const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, marketStall: buildMarketStall, fountain: buildFountain, buildTempleGate };
     const CAMERA_BLOCK = { seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'], marketStall: [], fountain: [] };
@@ -2494,8 +2603,10 @@
                 m.name = name; group.add(m); meshes.push(m);
                 if (name.startsWith('cloth')) m.receiveShadow = false;       // тонкая ткань: муар от теневой карты не нужен
                 if (name === 'flame' || name === 'rune') m.castShadow = false;
+                if (name.startsWith('fw')) { m.castShadow = false; m.receiveShadow = false; m.renderOrder = name === 'fwfall' ? 4 : 3; }   // вода фонтана: прозрачная, без теней
                 this.stats.triangles += buf.tris();
             }
+            if (info.objects) for (const o of info.objects) group.add(o);   // готовые объекты (брызги фонтана)
             this.root.add(group);
             this.stats.meshes += meshes.length; this.stats.buildings++;
             if (game.addCameraBlocker) for (const m of meshes) if (blockers.includes(m.name)) game.addCameraBlocker(m);
@@ -2555,6 +2666,9 @@
                 }
             }
         }
+
+        /** Время для анимированных материалов (вода фонтана); вызывается из main.js каждый кадр. */
+        update(delta) { if (this.shared && this.shared.time) this.shared.time.value += delta; }
 
         /** пластина портала врат: тёмная и «мёртвая», пока вход закрыт (низкий уровень / откат) */
         setGateLocked(lock) { const m = this.shared && this.shared.mats.gatePortal; if (m && m.uniforms) m.uniforms.uLock.value = lock ? 1 : 0; }
