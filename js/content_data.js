@@ -24167,6 +24167,7 @@ window.GAME_CONTENT = {
      "dragonborn_warrior",
      "dragonborn_commander"
     ],
+    "label": "Драконорождённые",
     "count": 6
    },
    "reward": {
