@@ -453,6 +453,80 @@ class LakesideEnvironment {
         this.loadFlowers();
         this.loadGrass();
         this.createAlphaCutoutReeds();
+        this.loadScatter();
+    }
+
+    /**
+     * Россыпь мелких моделей одним мешем (2026-12-18, камни пляжа): location.scatter = [{ id, model, items: [[x, z, v, s, r], ...], sink?, chunk? }].
+     * model — GLB, в котором каждый узел — отдельный вариант (общий материал/атлас); v — номер варианта, s — масштаб, r — поворот по Y.
+     * Наклон (±7°), сплющивание по высоте (0.85…1) и утопление в грунт (sink — доля высоты) — из хеша позиции.
+     * Все экземпляры склеиваются в несколько мешей по участкам x (chunk м) — 1–3 вызова отрисовки вместо сотни пропов.
+     * Крупные камни (радиус ≥ 0.42 м) блокируют навигацию.
+     */
+    loadScatter() {
+        const list = (this.location && this.location.scatter) || [];
+        list.forEach(sc => {
+            if (!sc.items || !sc.items.length) return;
+            this.loadModel(sc.model, (gltf) => {
+                const out = LakesideEnvironment.buildScatter(gltf.scene, sc, (x, z) => this.terrain.getHeightAt(x, z, null));
+                out.meshes.forEach(m => { if (window.AveloraColor) window.AveloraColor.srgb(m); m.userData.kind = 'scatter'; this.root.add(m); });
+                if (this.pathfinder) out.obstacles.forEach(o => this.pathfinder.addObstacle(o.x, o.z, o.r));
+                this.version++;
+            });
+        });
+    }
+
+    /** Склейка россыпи: {meshes, obstacles}. Без игры (превью в headless Chrome) — тот же код. */
+    static buildScatter(scene, sc, heightAt) {
+        const vars = [];
+        scene.updateMatrixWorld(true);
+        scene.traverse(o => { if (o.isMesh && o.geometry) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); g.computeBoundingBox(); vars.push({ g, mat: o.material, size: g.boundingBox.getSize(new THREE.Vector3()), minY: g.boundingBox.min.y }); } });
+        const res = { meshes: [], obstacles: [] };
+        if (!vars.length) return res;
+        const hash = (a, b) => { const h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return h - Math.floor(h); };
+        const CH = sc.chunk || 30, chunks = new Map(), sink = sc.sink !== undefined ? sc.sink : 0.28;
+        const M = new THREE.Matrix4(), Nm = new THREE.Matrix3(), q = new THREE.Quaternion(), e = new THREE.Euler(), pv = new THREE.Vector3(), sv = new THREE.Vector3(), v3 = new THREE.Vector3();
+        sc.items.forEach(it => {
+            const [x, z, vi, s0, r] = it, V = vars[((vi | 0) % vars.length + vars.length) % vars.length], s = s0 || 1;
+            const h1 = hash(x, z), h2 = hash(z + 3.3, x - 1.7), h3 = hash(x * 0.7 + 5.1, z * 1.3);
+            const sy = 0.85 + 0.15 * h3, H = V.size.y * s * sy;
+            const y = heightAt(x, z) - V.minY * s * sy - sink * H;
+            e.set((h1 - 0.5) * 0.24, r || 0, (h2 - 0.5) * 0.24, 'YXZ'); q.setFromEuler(e);
+            const key = Math.floor(x / CH);
+            if (!chunks.has(key)) chunks.set(key, []);
+            chunks.get(key).push({ V, m: new THREE.Matrix4().compose(pv.set(x, y, z), q, sv.set(s, s * sy, s)) });
+            const rad = 0.5 * Math.max(V.size.x, V.size.z) * s;
+            if (rad >= 0.42) res.obstacles.push({ x, z, r: Math.max(0.55, rad * 0.9) });
+        });
+        chunks.forEach(arr => {
+            let nv = 0, ni = 0;
+            arr.forEach(a => { nv += a.V.g.attributes.position.count; ni += a.V.g.index ? a.V.g.index.count : a.V.g.attributes.position.count; });
+            const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+            let ov = 0, oi = 0;
+            arr.forEach(a => {
+                const g = a.V.g, pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv, n = pa.count;
+                Nm.getNormalMatrix(a.m);
+                for (let i = 0; i < n; i++) {
+                    v3.fromBufferAttribute(pa, i).applyMatrix4(a.m); P[(ov + i) * 3] = v3.x; P[(ov + i) * 3 + 1] = v3.y; P[(ov + i) * 3 + 2] = v3.z;
+                    if (na) { v3.fromBufferAttribute(na, i).applyMatrix3(Nm).normalize(); N[(ov + i) * 3] = v3.x; N[(ov + i) * 3 + 1] = v3.y; N[(ov + i) * 3 + 2] = v3.z; }
+                    if (ua) { U[(ov + i) * 2] = ua.getX(i); U[(ov + i) * 2 + 1] = ua.getY(i); }
+                }
+                if (g.index) { const ia = g.index.array; for (let k = 0; k < ia.length; k++) I[oi + k] = ia[k] + ov; oi += ia.length; }
+                else { for (let k = 0; k < n; k++) I[oi + k] = ov + k; oi += n; }
+                ov += n;
+            });
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+            geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+            geo.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+            geo.setIndex(new THREE.BufferAttribute(I, 1));
+            geo.computeBoundingSphere();
+            const mesh = new THREE.Mesh(geo, vars[0].mat);
+            mesh.castShadow = true; mesh.receiveShadow = true;
+            mesh.name = 'scatter:' + (sc.id || sc.model);
+            res.meshes.push(mesh);
+        });
+        return res;
     }
 
     loadRealisticTrees() {

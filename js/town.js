@@ -2277,6 +2277,47 @@
         return { rects, platform: null, w: L, d: 1.2, h: 0.7 };
     }
 
+    // beachStair (2026-12-18): лестница с набережной вниз на пляж. Начало — на линии стенки seaQuay (в той же точке, что ось набережной),
+    // локальный +Z — к морю (r = π для северной набережной). Стенка набережной: lz −0.75…+0.85 (лицо на +0.85), в её парапете — проём шириной W + 2·0.45.
+    // Ступени из камня цоколя (mplinth) от лица стенки до песка (высота спуска drop — по рельефу у подножия, B.groundAt), по бокам щёки из кладки стенки
+    // с наклонным парапетом и тумбами внизу. Ходимо: площадка на стенке + пандус до песка (terrain.addPlatform), навигация открыта между щеками (navOpen).
+    function buildBeachStair(B, cfg) {
+        const W = cfg.W || 3.2, hw = W / 2, F = 0.85, BK = -0.75, T = cfg.tread || 0.36, CW = 0.45, PH = 0.16, LT = 0.03;   // LT — верх плиты площадки
+        let drop = cfg.drop;
+        if (drop === undefined) drop = B.groundAt ? -B.groundAt(0, F + 2.4) : 1.2;
+        drop = Math.max(0.4, drop);
+        const N = Math.max(2, Math.round(drop / 0.175)), rise = drop / N;
+        const E = F + (N - 1) * T, EE = E + 0.4, yb = -drop - 0.5, yTE = -drop + 0.5;   // E — край последней ступени, EE — конец щеки с тумбой
+        // ступени: каждая — блок от песка до своей проступи, чуть нависает над нижней (0.03)
+        for (let k = 1; k < N; k++) {
+            const z0 = F + (k - 1) * T, top = -k * rise;
+            B.box('mplinth', 0, (top + yb) / 2, z0 + T / 2 + 0.015, W, top - yb, T + 0.03, { uv: 0.5, t: 0.93 + B.rnd() * 0.12 });
+        }
+        B.box('mplinth', 0, -drop - 0.06, E + 0.35, W, 0.2, 0.7, { uv: 0.5, t: 0.9 });   // плита у подножия (наполовину в песке)
+        // площадка в проёме парапета: плита на 3 см выше верха стенки и мостовой (верх стенки совпадает с рельефом — мерцал), от края мостовой до лица стенки
+        B.box('mplinth', 0, LT - 0.1, (BK - 0.3 + F) / 2 + 0.01, W + 0.02, 0.2, F - BK + 0.3 + 0.02, { uv: 0.5, t: 0.97 });
+        const slopeL = Math.hypot(E - F, PH - yTE), ang = Math.atan2(PH - yTE, E - F);
+        for (const sx of [-1, 1]) {
+            const xc = sx * (hw + CW / 2);
+            for (const X of [xc - CW / 2, xc + CW / 2]) {   // боковые грани щеки: выпуклый пятиугольник (откос)
+                const nx = Math.sign(X - xc);
+                B.poly('mstone', [[X, yb, BK], [X, yb, E], [X, yTE, E], [X, PH, F], [X, PH, BK]], [nx, 0, 0], { uv: 0.45, t: [0.82, 0.82, 0.84] });
+            }
+            const xa = xc - CW / 2, xb = xc + CW / 2;
+            B.poly('mstone', [[xa, yb, BK], [xb, yb, BK], [xb, PH, BK], [xa, PH, BK]], [0, 0, -1], { uv: 0.45, t: [0.82, 0.82, 0.84] });
+            // парапет щеки: ровный участок на стенке (продолжение кромки набережной) и наклонный вдоль ступеней
+            B.box('mplinth', xc, PH - 0.04, (BK + F) / 2 - 0.12, CW + 0.12, 0.16, F - BK + 0.24, { uv: 0.5 });
+            B.box('mplinth', xc, (PH + yTE) / 2 - 0.045, (F + E) / 2, CW + 0.09, 0.16, slopeL + 0.1, { uv: 0.5, rx: ang });   // уже ровного участка на 3 см и на 5 мм ниже: в углу у верха не совпадают боковые грани (мерцали)
+            // тумба внизу: кладка с плитой-шапкой
+            B.box('mstone', xc, (yb + yTE + 0.2) / 2, (E + EE) / 2, CW + 0.14, yTE + 0.2 - yb, EE - E + 0.14, { uv: 0.45, t: [0.8, 0.8, 0.82] });
+            B.box('mplinth', xc, yTE + 0.27, (E + EE) / 2, CW + 0.3, 0.14, EE - E + 0.3, { uv: 0.5, bottom: true });
+            B.box('mplinth', xc, yTE + 0.38, (E + EE) / 2, CW - 0.02, 0.08, EE - E - 0.02, { uv: 0.5 });
+        }
+        const rects = [-1, 1].map(sx => sx > 0 ? { x0: hw - 0.02, x1: hw + CW + 0.15, z0: BK, z1: EE + 0.15 } : { x0: -hw - CW - 0.15, x1: -hw + 0.02, z0: BK, z1: EE + 0.15 });
+        const platforms = [{ cx: 0, cz: (BK - 0.3 + F) / 2, hx: hw, hz: (F - BK + 0.3) / 2, y: LT, rampLen: (N - 0.5) * T, rampHx: hw - 0.05, endY: -drop }];
+        return { rects, platforms, platform: null, navOpen: { x0: -hw + 0.35, x1: hw - 0.35, z0: BK - 0.3, z1: EE + 0.6 }, w: W + 2 * CW, d: EE - BK, h: 1.0 };
+    }
+
     // seaWarehouse: портовый склад в стиле городских домов (2026-11-27, переделан): каменный первый этаж, фахверк со штукатуркой на втором,
     // синяя черепица (конёк вдоль X), фронтоны с накладными брусьями. Фасад +Z: двое дощатых ворот (рама из бруса, железные полосы),
     // перед каждыми — площадка и ступень (две ступени по ~0.27). Створки — дверь-картинка домов (mdoor), окна — Meshy-окна домов (mwinnf).
@@ -2536,8 +2577,8 @@
     }
     const _v2 = new THREE.Vector2();
 
-    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, marketStall: buildMarketStall, fountain: buildFountain, buildTempleGate };
-    const CAMERA_BLOCK = { seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'], marketStall: [], fountain: [] };
+    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, beachStair: buildBeachStair, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, marketStall: buildMarketStall, fountain: buildFountain, buildTempleGate };
+    const CAMERA_BLOCK = { seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'], marketStall: [], fountain: [], beachStair: [] };
 
     // ------------------------------------------------------------------ менеджер локации
     class AveloraTown {
@@ -2593,6 +2634,7 @@
             // gy / gyAt: уровень постройки задаётся явно (порт: настил над морем, под зданием глубокое дно)
             const gy = (b.gy !== undefined) ? b.gy : (b.gyAt ? terrain.getRawHeightAt(b.gyAt[0], b.gyAt[1]) : terrain.getRawHeightAt(b.x, b.z)), r = b.r || 0;
             const B = new Builder(b.x, gy, b.z, r, b.seed || 11);
+            B.groundAt = (lx, lz) => { const P = B.T(lx, 0, lz); return terrain.getRawHeightAt(P[0], P[2]) - gy; };   // высота рельефа относительно уровня постройки (лестница на пляж)
             const info = build(B, b), blockers = CAMERA_BLOCK[b.type] || [];
             const group = new THREE.Group(); group.name = 'town:' + (b.id || b.type);
             const meshes = [];
@@ -2627,6 +2669,14 @@
             const pf = game.pathfinder;
             if (pf) for (const R of info.rects) this.blockRect(pf, rec, R);
             if (pf && info.platforms && info.platforms.some(p => p.nav)) this.openDeckNav(pf, rec, info.platforms.filter(p => p.nav));
+            if (pf && info.navOpen) {   // лестница: клетки над крутым откосом под ступенями открываются в полосе между щеками (локальный прямоугольник)
+                const R = info.navOpen, xs = [], zs = [];
+                for (const lx of [R.x0, R.x1]) for (const lz of [R.z0, R.z1]) { xs.push(b.x + lx * rec.cos + lz * rec.sin); zs.push(b.z - lx * rec.sin + lz * rec.cos); }
+                pf.refreshSurfaceCells(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), (wx, wz) => {
+                    const dx = wx - b.x, dz = wz - b.z, lx = dx * rec.cos - dz * rec.sin, lz = dx * rec.sin + dz * rec.cos;
+                    return lx >= R.x0 && lx <= R.x1 && lz >= R.z0 && lz <= R.z1;
+                });
+            }
             this.items.push(rec);
         }
 

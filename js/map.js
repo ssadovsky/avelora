@@ -287,6 +287,13 @@
                     if (side === 'west')  { ctx.fillRect(offX, offZ, w, mapH); }
                     if (side === 'east')  { ctx.fillRect(offX + mapW - w, offZ, w, mapH); }
                     if (side === 'north') { ctx.fillRect(offX, offZ, (wb.endX !== undefined) ? toR(sizeX / 2 + wb.endX) : mapW, (wb.shoreLine !== undefined) ? toR(halfZ + wb.shoreLine) : w); }   // с shoreLine — ровно до берега
+                    if (side === 'north' && wb.beach) {   // пляж (2026-12-18): песок под набережной и море восточнее перешейка
+                        const bc = wb.beach;
+                        ctx.fillStyle = 'rgba(214,196,150,0.85)';
+                        ctx.fillRect(toX(bc.x0), toZ(bc.waterZ), toX(halfX) - toX(bc.x0), toZ(bc.quayZ) - toZ(bc.waterZ));
+                        ctx.fillStyle = WATER_FILL;
+                        ctx.fillRect(toX(bc.x0), offZ, toX(halfX) - toX(bc.x0), toZ(bc.waterZ) - offZ);
+                    }
                     if (side === 'south') { ctx.fillRect(offX, offZ + mapH - w, mapW, w); }
                 } else if (wb.type === 'river' && Array.isArray(wb.points)) {
                     // Речка: ломаная по контрольным точкам, толщиной в ширину русла

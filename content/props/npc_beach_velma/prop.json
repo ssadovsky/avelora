@@ -1,0 +1,6 @@
+{
+  "id": "npc_beach_velma",
+  "name": "Велма",
+  "obstacle": 0.4,
+  "npc": "beach_velma"
+}

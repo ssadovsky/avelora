@@ -380,7 +380,9 @@ class LakesideTerrain {
         if (!this._flatH) this._flatH = [];
         let out = h;
         // flatKeepSea: площадки не поднимают дно моря/пляж (порт: площадки дороги x 57 задевали угол моря) — вес гаснет там, где сырая высота ниже ~0.6 м
-        const keepSea = this.locTerrain.flatKeepSea ? Math.min(1.0, Math.max(0.0, (h - 0.05) / 0.55)) : 1.0;
+        let keepSea = this.locTerrain.flatKeepSea ? Math.min(1.0, Math.max(0.0, (h - 0.05) / 0.55)) : 1.0;
+        const bcK = this.waterConfig && this.waterConfig.beach;
+        if (bcK && x > bcK.x0 && z < bcK.quayZ) keepSea = 0.0;   // пляж: площадки дорог не поднимают песок
         for (let i = 0; i < fs.length; i++) {
             const f = fs[i];
             const bl = (f.blend !== undefined) ? f.blend : 5.0;
@@ -535,6 +537,8 @@ class LakesideTerrain {
         let waterDepth = -1.6;
         let beachWidth = 14.0;
         let bedSlope = 20.0; // meters from shoreline until full depth
+        let beachH = null;   // coast beach: готовая высота песка городского пляжа (перекрывает профиль)
+        let rimD = null;     // расстояние до моря для rimFade, если отличается от distFromShore
 
         const wType = this.waterConfig.type || 'lake';
 
@@ -559,6 +563,25 @@ class LakesideTerrain {
                 distFromShore = z - curve;
                 // endX: море только западнее этой линии (порт на северо-западе); восточнее — суша
                 if (this.waterConfig.endX !== undefined) distFromShore = Math.max(distFromShore, x - this.waterConfig.endX);
+                // beach (2026-12-18, Рунные земли): восточнее перешейка x0 снова море — городской пляж под набережной (x0…x1) и дикий пляж за x1
+                const bc = this.waterConfig.beach;
+                if (bc && x > bc.x0) {
+                    if (x < bc.x1) {
+                        if (z < bc.quayZ) {   // городской пляж: песок от стенки набережной (sandTop) полого к воде, линия воды чуть волнистая
+                            const wz = bc.waterZ + 0.8 * this.noise.noise2D(x * 0.045, 3.1) + 0.3 * this.noise.noise2D(x * 0.16, 7.7);
+                            distFromShore = z - wz; bedSlope = bc.bedSlope || 20.0; beachWidth = 1e6;
+                            if (distFromShore >= 0) {
+                                const u = Math.min(1.0, distFromShore / (bc.quayZ - wz)), q = 1.0 - u;
+                                beachH = (bc.sandTop || 0.5) * (0.25 * u + 0.75 * (1.0 - q * q)) + 0.035 * this.noise.noise2D(x * 0.33, z * 0.47) * Math.min(1.0, u * 3.0);
+                            }
+                        }
+                    } else {   // дикий пляж за молом: естественный склон от воды к лугу шириной wildWidth
+                        distFromShore = z - (bc.wildShore + 1.2 * this.noise.noise2D(x * 0.06, 9.4) + 0.4 * this.noise.noise2D(x * 0.21, 2.2));
+                        beachWidth = bc.wildWidth || 13.0; bedSlope = bc.bedSlope || 20.0;
+                    }
+                } else if (bc && this.waterConfig.endX !== undefined && x > this.waterConfig.endX && z < bc.quayZ + 1.0) {
+                    rimD = Math.min(distFromShore, bc.x0 - x);   // перешеек между портом и пляжем: горы у края карты гаснут с обеих сторон
+                }
             } else if (side === 'south') {
                 const curve = shoreLine - (this.noise.noise2D(nx * 2.5, 0.5) * 6.5 + this.noise.noise2D(nx * 6.0, 1.2) * 2.5);
                 distFromShore = curve - z;
@@ -655,6 +678,9 @@ class LakesideTerrain {
             const soft = 0.5 * (height + fl + Math.sqrt((height - fl) * (height - fl) + k * k));
             height += (soft - height) * sw;
         }
+
+        if (beachH !== null) height = beachH;
+        if (rimD === null) rimD = distFromShore;
 
         // Natural mountain barrier rim along the perimeter
         if (this.locTerrain.mountains !== false) {
@@ -762,7 +788,7 @@ class LakesideTerrain {
                 }
 
                 // rimFade (waterBody): горный край гаснет у берега и совсем не поднимается над морем (скала в воде)
-                if (this.waterConfig && this.waterConfig.rimFade) { const kf = Math.min(1.0, Math.max(0.0, distFromShore / this.waterConfig.rimFade)); mHeight *= kf * kf * (3.0 - 2.0 * kf); }
+                if (this.waterConfig && this.waterConfig.rimFade) { const kf = Math.min(1.0, Math.max(0.0, rimD / this.waterConfig.rimFade)); mHeight *= kf * kf * (3.0 - 2.0 * kf); }
                 height += mHeight;
 
                 // Level floor inside cave interior so the 3D model's stone floor sits proud of grass
@@ -962,6 +988,7 @@ class LakesideTerrain {
             { const lf = (this.locTerrain && this.locTerrain.lavaFree && this.locTerrain.lavaFree[0]) || { x: 1e5, z: 1e5, hx: 1, hz: 1 }; shader.uniforms.uLavaFree = { value: new THREE.Vector4(lf.x, lf.z, lf.hx, lf.hz) }; }   // lavaFree: [{x,z,hx,hz}] — прямоугольник без лавовых жил (под цитадель)
             shader.uniforms.uBiome = { value: biomeId };
             shader.uniforms.uWaterType = { value: waterTypeId };
+            { const bc = this.waterConfig && this.waterConfig.type === 'coast' && this.waterConfig.beach; shader.uniforms.uSandZone = { value: bc ? new THREE.Vector4(bc.x0, bc.quayZ, 1.05, 1.55) : new THREE.Vector4(1e5, -1e5, 1, 2) }; }   // пляж (waterBody.beach): весь песок до высоты 1.05…1.55
             shader.uniforms.uGrass2Diff = { value: grass2Diff };
             shader.uniforms.uGroundMix = { value: mixGround ? groundMode : 0.0 };
             shader.uniforms.uAO = { value: this.contactAO || [] };
@@ -1063,6 +1090,7 @@ class LakesideTerrain {
                 uniform vec4 uLavaRing;
                 uniform float uBiome;
                 uniform float uWaterType;
+                uniform vec4 uSandZone;
                 uniform int uDirtCount;
                 uniform float uDirtWidth;
                 uniform int uStoneCount;
@@ -1110,8 +1138,11 @@ class LakesideTerrain {
                     float shoreEdgeN = (vWorldPosition.y < 0.35) ? avNoise(vWorldPosition.xz * 0.45) * 0.05 : 0.0;
                     shoreWeight = 1.0 - smoothstep(0.02, 0.20 + shoreEdgeN, vWorldPosition.y);
                 }
+                float sandZone = (vWorldPosition.x > uSandZone.x && vWorldPosition.z < uSandZone.y) ? 1.0 : 0.0;
+                if (sandZone > 0.5) shoreWeight = max(shoreWeight, 1.0 - smoothstep(uSandZone.z, uSandZone.w, vWorldPosition.y));   // пляж под набережной: песок, а не трава
                 if (uGroundMix > 5.5 && uGroundMix < 6.5) shoreWeight = 0.0;   // выжженная земля: воды/пляжей нет
                 vec3 colBeachRgb = (shoreWeight > 0.0005) ? texture2D(uBeachDiff, uvShore).rgb : vec3(0.0);
+                if (sandZone > 0.5) colBeachRgb *= vec3(1.10, 0.97, 0.78) * (0.80 + 0.20 * smoothstep(0.03, 0.30, vWorldPosition.y));   // пляж: тёплый песок, у воды темнее (мокрый)
 
                 // Rocky outcrop weight: moderate slope (normal.y < 0.90)
                 float cliffWeight = 1.0 - smoothstep(0.70, 0.90, vWorldNormal.y);
