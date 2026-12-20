@@ -521,6 +521,15 @@ window.LOCATIONS = {
             { id: 'forestEdge.smithy', prop: 'smithy', x: 64.3, z: -12.3, r: 1.45 },
             // Пильня южнее кузницы Торвальда
             { id: 'forestEdge.sawmill', prop: 'sawmill', x: 64.0, z: -4.8, r: Math.PI / 2 },
+            // Тренировочный полигон на опушке (возвращён 2026-12-20; второй полигон — за казармой в Рунных землях)
+            { id: 'forestEdge.tr_dummy1', prop: 'training_dummy', x: 28.2, z: 19.5, r: Math.PI + 0.1 },
+            { id: 'forestEdge.tr_dummy2', prop: 'training_dummy_knight', x: 30.6, z: 19.5, r: Math.PI - 0.15 },
+            { id: 'forestEdge.tr_dummy3', prop: 'training_dummy', x: 33.0, z: 19.5, r: Math.PI },
+            { id: 'forestEdge.tr_dummy4', prop: 'training_dummy_knight', x: 35.4, z: 19.5, r: Math.PI + 0.2 },
+            { id: 'forestEdge.tr_rack', prop: 'weapon_rack', x: 38.9, z: 20.0, r: -Math.PI / 2 },
+            { id: 'forestEdge.tr_target1', prop: 'archery_target', x: 29.2, z: 31.2, r: Math.PI },
+            { id: 'forestEdge.tr_target2', prop: 'archery_target', x: 32.0, z: 31.2, r: Math.PI },
+            { id: 'forestEdge.tr_target3', prop: 'archery_target', x: 34.8, z: 31.2, r: Math.PI },
             // деревня у дороги (2026-11-20): домик Timber Hearth и дом из FBX; площадки — по уровню дороги (flatSpots road:true)
             { id: 'forestEdge.timber_cottage', prop: 'timber_cottage', x: 56.0, z: -3.0, r: 0.0 },
             { id: 'forestEdge.village_house', prop: 'village_house', x: 40.0, z: -7.0, r: 0.0, dy: -0.08 },   // dy: в модели Meshy низ ступенек на 5–7 см выше пола
