@@ -512,7 +512,7 @@
 
     function sharedMaterials() {
         if (SHARED) { SHARED.refs++; return SHARED; }
-        const T = { stone: makeStoneTex(), marble: makeMarbleTex(), wood: makeWoodTex(), slate: makeSlateTex(), plaster: makePlasterTex(), deck: makeDeckTex(), sign: makeSignTex(), gatePanel: makeGatePanelTex(), gateSign: makeGateSignTex(), chGlass: makeChapelGlassTex(), chRose: makeChapelRoseTex(), chBanner: makeChapelBannerTex(), ofSign: makeOfficeSignTex() };
+        const T = { stone: makeStoneTex(), marble: makeMarbleTex(), wood: makeWoodTex(), slate: makeSlateTex(), plaster: makePlasterTex(), deck: makeDeckTex(), sign: makeSignTex(), gatePanel: makeGatePanelTex(), gateSign: makeGateSignTex(), chGlass: makeChapelGlassTex(), chRose: makeChapelRoseTex(), chBanner: makeChapelBannerTex(), ofSign: makeOfficeSignTex(), fbanner: makeFortBannerTex(), flat: makeFortLatticeTex(false), flatw: makeFortLatticeTex(true) };
         const std = (map, bump, o) => new THREE.MeshStandardMaterial(Object.assign({ map, bumpMap: bump || null, bumpScale: bump ? 2.2 : 0, roughness: 0.92, metalness: 0, vertexColors: true }, o || {}));
         SHARED = {
             refs: 1, tex: T,
@@ -538,7 +538,10 @@
                 chGlass: new THREE.MeshStandardMaterial({ map: T.chGlass.map, alphaTest: 0.5, roughness: 0.3, metalness: 0, vertexColors: true, emissive: 0xffffff, emissiveMap: T.chGlass.map, emissiveIntensity: 0.45 }),
                 chRose: new THREE.MeshStandardMaterial({ map: T.chRose.map, alphaTest: 0.5, roughness: 0.6, metalness: 0, vertexColors: true, emissive: 0xffffff, emissiveMap: T.chRose.map, emissiveIntensity: 0.15 }),
                 chBanner: new THREE.MeshStandardMaterial({ map: T.chBanner.map, alphaTest: 0.5, roughness: 0.9, metalness: 0, vertexColors: true, side: THREE.DoubleSide }),
-                ofSign: new THREE.MeshStandardMaterial({ map: T.ofSign.map, roughness: 0.8, metalness: 0, vertexColors: true })
+                ofSign: new THREE.MeshStandardMaterial({ map: T.ofSign.map, roughness: 0.8, metalness: 0, vertexColors: true }),
+                fbanner: new THREE.MeshStandardMaterial({ map: T.fbanner.map, alphaTest: 0.5, roughness: 0.92, metalness: 0, vertexColors: true, side: THREE.DoubleSide }),
+                flat: new THREE.MeshStandardMaterial({ map: T.flat.map, roughness: 0.35, metalness: 0, vertexColors: true }),
+                flatw: new THREE.MeshStandardMaterial({ map: T.flatw.map, roughness: 0.4, metalness: 0, vertexColors: true, emissive: 0xffffff, emissiveMap: T.flatw.map, emissiveIntensity: 0.45 })
             }
         };
         // текстуры из Meshy-коттеджа (build_assets: townMeshStone/Plinth/Window) для домов с meshTex: true; без них — обычный камень
@@ -559,6 +562,7 @@
         M.mplinth = mp ? std(mp, T.stone.bump, { roughness: 0.9,  bumpScale: 1.0 }) : M.stone;
         M.raw = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.93, metalness: 0, vertexColors: true });   // сырое дерево без текстуры: цвет задаётся вершинами (как мостик домашнего лагеря)
         M.mbeam = mb ? std(mb, null, { roughness: 0.85 }) : M.wood;
+        M.fbeam = mb ? std(mb, null, { roughness: 0.8, color: new THREE.Color(1.75, 2.0, 2.45) }) : M.wood;   // светлый золотистый брус крепости (как у Meshy-ворот)
         M.mdoor = md ? new THREE.MeshStandardMaterial({ map: md, roughness: 0.8, metalness: 0, vertexColors: true, emissive: 0x2a1806, emissiveMap: md, emissiveIntensity: 0.25 }) : M.wood;
         M.mwin = mw ? new THREE.MeshStandardMaterial({ map: mw, roughness: 0.8, metalness: 0, vertexColors: true, emissive: 0x3a2508, emissiveMap: mw, emissiveIntensity: 0.35 }) : M.glass;
         // окно без цветочного ящика для первого этажа: верх картинки (рама, ставни, стекло) + каменная стена и деревянный подоконник, собранные на canvas
@@ -721,6 +725,22 @@
         // верх стены: тот же кирпич, но с повтором по обеим осям (боковая текстура на верхней грани тянется полосами)
         const mwc = imgTex('townWallCap');
         M.wallcap = mwc ? new THREE.MeshStandardMaterial({ map: mwc, roughness: 0.9, metalness: 0, vertexColors: true }) : M.mstone;
+        // крепость (ворота, башни): кладка стены без цоколя, бесшовная и по высоте. Тайл 1.667 × 0.751 м; сдвиг — чтобы ряды шли вровень со стеной (цоколь стены кончается на 0.45 м)
+        M.fstone = M.wallstone; M.fblock = M.wallstone;
+        if (mws) {
+            const mk = (sx, sy, sw, sh, mirror) => {
+                const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
+                const t = chapelTex(cv).map; t.wrapS = t.wrapT = mirror ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping;
+                const img = new Image(); img.onload = () => { cv.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, 512, 256); t.needsUpdate = true; }; img.src = A.townWallStone;
+                return t;
+            };
+            const ts = mk(0, 445, 512, 222.5, false), tb = mk(196, 474, 158, 84, true);   // ряд кладки; середина одного камня без шва
+            ts.repeat.set(1, 2.218); ts.offset.set(0, 0.399); tb.repeat.set(1.2, 2.2);
+            T.fstone = { map: ts }; T.fblock = { map: tb };
+            M.fstone = new THREE.MeshStandardMaterial({ map: ts, roughness: 0.9, metalness: 0, vertexColors: true });
+            M.fblock = new THREE.MeshStandardMaterial({ map: tb, roughness: 0.9, metalness: 0, vertexColors: true });
+            if (window.AveloraColor) { window.AveloraColor.srgb(M.fstone); window.AveloraColor.srgb(M.fblock); }
+        }
         if (mws && window.AveloraColor) { window.AveloraColor.srgb(M.wallstone); window.AveloraColor.srgb(M.wallcap); }
         return SHARED;
     }
@@ -2200,6 +2220,338 @@
         return { rects: [{ x0: -th, x1: th, z0: z0, z1: z1 }], platform: null, w: T, d: z1 - z0, h: H, length: L, sections: N };
     }
 
+    // ------------------------------------------------------------------ крепость: процедурные ворота, дозорная башня и казарма (2026-12-23)
+    // Замена Meshy-моделей starlit_castle_gate / azure_starwatch_tower / barracks: те же габариты и проходы, форма — код.
+    // Камень ворот и башен — fstone (кладка городской стены: тот же масштаб, ряды совпадают по высоте), мелкие блоки — fblock, дерево mbeam, кровля slate (как у всех процедурных домов), знамёна fbanner.
+    function fortTex(c) { return chapelTex(c); }
+    function makeFortBannerTex() {   // знамя 256×640: синее поле, кремовая кайма, восьмилучевая звезда, резной острый низ
+        const W = 256, H = 640, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+        const CR = '#e2d6b2', shape = (i) => {
+            g.beginPath(); g.moveTo(6 + i, 6 + i); g.lineTo(W - 6 - i, 6 + i); g.lineTo(W - 6 - i, 500 - i * 0.2); g.lineTo(W - 34 - i, 482 - i * 0.2);
+            g.lineTo(W - 44 - i, 540 - i * 0.6); g.lineTo(W / 2, H - 4 - i * 1.5); g.lineTo(44 + i, 540 - i * 0.6); g.lineTo(34 + i, 482 - i * 0.2); g.lineTo(6 + i, 500 - i * 0.2); g.closePath();
+        };
+        shape(0); g.fillStyle = CR; g.fill();
+        shape(13); g.save(); g.clip();
+        const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, '#083a72'); gr.addColorStop(0.3, '#0e5298'); gr.addColorStop(0.55, '#0a4582'); gr.addColorStop(0.8, '#10569e'); gr.addColorStop(1, '#07366c');
+        g.fillStyle = gr; g.fillRect(0, 0, W, H);
+        const rnd = mulberry32(9); for (let y = 0; y < H; y += 3) { g.fillStyle = `rgba(0,0,30,${(rnd() * 0.07).toFixed(3)})`; g.fillRect(0, y, W, 1); }
+        g.restore();
+        const cy = 292;
+        g.save(); g.translate(W / 2, cy); g.rotate(Math.PI / 4); chapelStar(g, 0, 0, 62, 20, 4, '#cdbd90'); g.restore();
+        chapelStar(g, W / 2, cy, 96, 22, 4, CR);
+        g.fillStyle = '#fff4d2'; g.beginPath(); g.arc(W / 2, cy, 13, 0, Math.PI * 2); g.fill();
+        const lily = (y, s) => {   // лилия над и под звездой
+            g.save(); g.translate(W / 2, y); g.scale(1, s); g.fillStyle = CR;
+            g.beginPath(); g.moveTo(0, -46); g.quadraticCurveTo(15, -16, 0, 12); g.quadraticCurveTo(-15, -16, 0, -46); g.fill();
+            for (const k of [-1, 1]) { g.beginPath(); g.moveTo(k * 3, 8); g.quadraticCurveTo(k * 20, -24, k * 46, -14); g.quadraticCurveTo(k * 32, 2, k * 22, 14); g.quadraticCurveTo(k * 14, 4, k * 3, 8); g.fill(); }
+            g.fillRect(-20, 15, 40, 7); g.restore();
+        };
+        lily(140, 1); lily(446, -1);
+        for (const k of [-1, 1]) { g.fillStyle = CR; g.beginPath(); g.moveTo(W / 2 + k * 104, 26); g.lineTo(W / 2 + k * 66, 26); g.quadraticCurveTo(W / 2 + k * 96, 36, W / 2 + k * 104, 74); g.fill(); }
+        return fortTex(c);
+    }
+    function makeFortLatticeTex(warm) {   // окно 128: ромбы в свинцовом переплёте; warm — тёплый свет изнутри
+        const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), rnd = mulberry32(warm ? 3 : 4);
+        const gr = g.createRadialGradient(S / 2, S * 0.55, 6, S / 2, S / 2, S * 0.75);
+        if (warm) { gr.addColorStop(0, '#ffe9a0'); gr.addColorStop(0.55, '#e8b24c'); gr.addColorStop(1, '#8a5a1c'); } else { gr.addColorStop(0, '#8d9ba4'); gr.addColorStop(1, '#4b5962'); }
+        g.fillStyle = gr; g.fillRect(0, 0, S, S);
+        for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(255,255,255,${(rnd() * 0.1).toFixed(3)})`; g.beginPath(); const x = (rnd() * 5 | 0) * 32, y = (rnd() * 5 | 0) * 32; g.moveTo(x, y - 16); g.lineTo(x + 16, y); g.lineTo(x, y + 16); g.lineTo(x - 16, y); g.fill(); }
+        g.strokeStyle = warm ? '#4a3014' : '#2a3036'; g.lineWidth = 4;
+        for (let k = -4; k <= 8; k++) { g.beginPath(); g.moveTo(k * 32 - 16, 0); g.lineTo(k * 32 - 16 + S, S); g.moveTo(k * 32 + 16, 0); g.lineTo(k * 32 + 16 - S, S); g.stroke(); }
+        return fortTex(c);
+    }
+
+    /** Инструменты крепости: грань с UV по самой грани, сужающееся тело, брус с фаской, знамя со складками, окно. */
+    function fortKit(B) {
+        const V = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+        const D = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], U = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+        const IRON = [0.16, 0.17, 0.185];
+        /** Плоский выпуклый многоугольник; out — точка внутри тела (нормаль смотрит от неё). u — горизонталь грани, v — вверх по грани. */
+        const face = (mat, pts, inside, o) => {
+            o = o || {};
+            let n = U(X(V(pts[1], pts[0]), V(pts[2], pts[0])));
+            let P = pts; if (D(n, V(pts[0], inside)) < 0) { n = [-n[0], -n[1], -n[2]]; P = pts.slice().reverse(); }
+            const u = Math.abs(n[1]) > 0.999 ? [1, 0, 0] : U(X([0, 1, 0], n)), v = X(n, u), us = (o.uv || 1) / TEX_M, b = B.buf(mat), c = B.tint(o), N = B.N(n[0], n[1], n[2]);
+            const idx = P.map(p => { const W = B.T(p[0], p[1], p[2]); return b.vert(W[0], W[1], W[2], N[0], N[1], N[2], D(p, u) * us + (o.ou || 0), D(p, v) * us + (o.ov || 0), c[0], c[1], c[2]); });
+            for (let k = 1; k < idx.length - 1; k++) b.i.push(idx[0], idx[k], idx[k + 1]);
+        };
+        /** Усечённая пирамида: низ w0×d0 на y0, верх w1×d1 на y0+h; (dx, dz) — сдвиг верха относительно низа. */
+        const frus = (mat, x, z, y0, h, w0, d0, w1, d1, o) => {
+            o = o || {};
+            const y1 = y0 + h, tx = x + (o.dx || 0), tz = z + (o.dz || 0), S = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+            const lo = S.map(s => [x + s[0] * w0 / 2, y0, z + s[1] * d0 / 2]), hi = S.map(s => [tx + s[0] * w1 / 2, y1, tz + s[1] * d1 / 2]), mid = [(x + tx) / 2, (y0 + y1) / 2, (z + tz) / 2];
+            for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(mat, w0 > 0.001 ? [lo[i], lo[j], hi[j], hi[i]] : [lo[i], hi[j], hi[i]], mid, o); }
+            if (o.top !== false && w1 > 0.02) face(mat, hi, mid, o);
+            if (o.bottom) face(mat, lo, mid, o);
+        };
+        /** Брус с фаской от точки a до точки b. Сечение: w — по горизонтали поперёк (у стойки — вдоль x), t — второе. */
+        const bar = (mat, a, b, w, t, o) => {
+            o = o || {};
+            const d = U(V(b, a)), vert = Math.abs(d[1]) > 0.98;
+            const s = vert ? [1, 0, 0] : U(X([0, 1, 0], d)), q = vert ? [0, 0, 1] : X(d, s), hw = w / 2, ht = t / 2, c = o.ch !== undefined ? o.ch : Math.min(w, t) * 0.16;
+            const ring = [[hw, -ht + c], [hw, ht - c], [hw - c, ht], [-hw + c, ht], [-hw, ht - c], [-hw, -ht + c], [-hw + c, -ht], [hw - c, -ht]];
+            const at = (p, r) => [p[0] + s[0] * r[0] + q[0] * r[1], p[1] + s[1] * r[0] + q[1] * r[1], p[2] + s[2] * r[0] + q[2] * r[1]];
+            const bf = B.buf(mat), us = (o.uv || 1.36) / TEX_M, L = Math.hypot(...V(b, a)), col = B.tint(o), off = B.rnd() * 3;
+            let per = B.rnd();
+            for (let i = 0; i < 8; i++) {
+                const r0 = ring[i], r1 = ring[(i + 1) % 8], e = [r1[0] - r0[0], r1[1] - r0[1]], el = Math.hypot(e[0], e[1]), n2 = [e[1] / el, -e[0] / el];
+                const n = [s[0] * n2[0] + q[0] * n2[1], s[1] * n2[0] + q[1] * n2[1], s[2] * n2[0] + q[2] * n2[1]], N = B.N(n[0], n[1], n[2]), k = (i % 2) ? 1.16 : 1;   // фаска светлее: стёртая кромка
+                const Q = [at(a, r0), at(a, r1), at(b, r1), at(b, r0)], uv = [[off, per], [off, per + el * us], [off + L * us, per + el * us], [off + L * us, per]];
+                const id = Q.map((p, m) => { const W = B.T(p[0], p[1], p[2]); return bf.vert(W[0], W[1], W[2], N[0], N[1], N[2], uv[m][0], uv[m][1], col[0] * k, col[1] * k, col[2] * k); });
+                const gn = X(V(Q[1], Q[0]), V(Q[2], Q[0]));
+                if (D(gn, n) >= 0) bf.i.push(id[0], id[1], id[2], id[0], id[2], id[3]); else bf.i.push(id[0], id[2], id[1], id[0], id[3], id[2]);
+                per += el * us;
+            }
+            const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+            if (o.caps !== false) for (const p of [a, b]) face(mat, ring.map(r => at(p, r)), mid, { t: Array.isArray(o.t) ? o.t : (o.t || 1) * 0.92, uv: 1.36 });
+        };
+        const wood = (a, b, w, t, k, o) => bar('fbeam', a, b, w, t, Object.assign({ t: k === undefined ? 1.12 : k, jit: 0.12 }, o || {}));
+        /** Кованая накладка на грани +Z рамки (центр на плоскости z). */
+        const plate = (x, y, z, w, h) => { bar('raw', [x, y, z - 0.04], [x, y, z + 0.045], w, h || w, { t: IRON, ch: 0.035 }); bar('raw', [x, y, z + 0.03], [x, y, z + 0.085], 0.09, 0.09, { t: [0.2, 0.21, 0.23], ch: 0.025 }); };
+        /** Знамя на грани +Z рамки: ткань со складками, перекладина с золотыми шарами, петли. yT — перекладина. */
+        const flag = (x, yT, z, w, h, o) => {
+            o = o || {};
+            const bf = B.buf('fbanner'), nx = 6, ny = 5, id = [], amp = o.amp === undefined ? 0.045 : o.amp;
+            for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+                const u = i / nx, v = j / ny, k = (0.35 + 0.65 * v) * amp, ph = u * Math.PI * 3 + v * 1.4 + x, dz = Math.sin(ph) * k, dd = Math.cos(ph) * k * Math.PI * 3 / w, nl = Math.hypot(1, dd);
+                const P = B.T(x + (u - 0.5) * w, yT - 0.1 - v * h, z + dz), N = B.N(-dd / nl, 0, 1 / nl);
+                id.push(bf.vert(P[0], P[1], P[2], N[0], N[1], N[2], u, 1 - v, 1, 1, 1));
+            }
+            for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = id[j * (nx + 1) + i], b = a + 1, c = a + nx + 1, d = c + 1; bf.i.push(a, c, d, a, d, b); }
+            if (o.pole !== false) {
+                wood([x - w / 2 - 0.12, yT, z], [x + w / 2 + 0.12, yT, z], 0.09, 0.09, 1.0);
+                for (const s of [-1, 1]) bar('gold', [x + s * (w / 2 + 0.1), yT, z], [x + s * (w / 2 + 0.26), yT, z], 0.14, 0.14, { ch: 0.05, t: 0.85 });
+            }
+            for (const s of [-0.34, 0, 0.34]) bar('raw', [x + s * w, yT - 0.13, z], [x + s * w, yT + 0.065, z], 0.12, 0.13, { t: [0.012, 0.07, 0.27], ch: 0.02 });   // петли
+        };
+        /** Окно на грани +Z рамки: стекло, рама из бруса. */
+        const win = (mat, x, y, z, w, h, f) => {
+            f = f || 0.13; B.sign(mat, x, y, z + 0.03, w, h);
+            for (const s of [-1, 1]) { wood([x + s * (w / 2 + f / 2), y - h / 2 - f + 0.03, z + 0.05], [x + s * (w / 2 + f / 2), y + h / 2 + f - 0.03, z + 0.05], f, 0.14, 1.05); }
+            wood([x - w / 2 - f - 0.05, y - h / 2 - f / 2, z + 0.07], [x + w / 2 + f + 0.05, y - h / 2 - f / 2, z + 0.07], 0.2, f, 1.1);
+            wood([x - w / 2 - f - 0.05, y + h / 2 + f / 2, z + 0.06], [x + w / 2 + f + 0.05, y + h / 2 + f / 2, z + 0.06], 0.17, f, 1.1);
+        };
+        /** Шатёр: свес ex×ez (полуразмеры) на yE, вершина yA; коньковые брусья по рёбрам, обвязка свеса, подшивка. bend — вогнутость. */
+        const hip = (x, z, ex, ez, yE, yA, bend) => {
+            const C = (k, y) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(s => [x + s[0] * ex * k, y, z + s[1] * ez * k]), yM = yE + (yA - yE) * (0.42 - (bend || 0)), km = 0.58, lo = C(1, yE), mi = C(km, yM), hi = C(0.07, yA), ins = [x, yE - 0.5, z];
+            for (let i = 0; i < 4; i++) {
+                const j = (i + 1) % 4;
+                face('slate', [lo[i], lo[j], mi[j], mi[i]], ins); face('slate', [mi[i], mi[j], hi[j], hi[i]], ins);
+                wood(lo[i], mi[i], 0.24, 0.2, 0.98); wood(mi[i], hi[i], 0.24, 0.2, 0.98);
+                const e = 0.02; wood([lo[i][0] * (1 + e) - x * e, yE - 0.03, lo[i][2] * (1 + e) - z * e], [lo[j][0] * (1 + e) - x * e, yE - 0.03, lo[j][2] * (1 + e) - z * e], 0.2, 0.2 + (i % 2) * 0.02, 1.08);
+            }
+            face('fbeam', C(0.97, yE - 0.06), [x, yE + 1, z], { t: 0.55, uv: 1.36 });
+            frus('fbeam', x, z, yA - 0.14, 0.36, 0.44, 0.44, 0.08, 0.08, { t: 1.0, uv: 1.36 });
+        };
+        /** Контрфорс из двух ярусов с каменной подошвой и скошенным верхом. */
+        const foot = (mat, x, z, h, w0, d0, w1, d1, o) => {
+            o = Object.assign({ uv: 1.2 }, o || {});
+            const hs = 0.42, t0 = o.t || 1; frus(mat, x, z, -0.4, hs + 0.4, w0 + 0.1, d0 + 0.1, w0 + 0.06, d0 + 0.06, Object.assign({}, o, { t: t0 * 1.08 }));
+            frus(mat, x, z, hs - 0.02, h - hs - 0.16, w0, d0, w1 + 0.1, d1 + 0.1, o);
+            frus(mat === 'fstone' ? 'fblock' : mat, x, z, h - 0.2, 0.2, w1 + 0.2, d1 + 0.2, w1 + 0.04, d1 + 0.04, Object.assign({}, o, { t: t0 * 1.28 }));
+        };
+        return { face, frus, bar, wood, plate, flag, win, hip, foot };
+    }
+
+    /** fortGate: городские ворота. Два фасада (±Z), проход вдоль Z шириной 4.7 м, башни x ±4.83. Габарит 13.3 × 3.9 × 10.9 м. */
+    function buildFortGate(B, cfg) {
+        const K = fortKit(B), { face, frus, bar, wood, plate, flag, win, hip, foot } = K;
+        const ST = 'fstone', UV = 1.2, TX = 4.83, W = 2.84, D = 3.5, HZ = 1.1;   // W, D — деревянный ярус башни; HZ — полуглубина стены между башнями
+        const Y1 = 5.7, Y2 = 7.62;
+        for (const sx of [-1, 1]) {
+            const x = sx * TX;
+            frus(ST, x, 0, -0.4, Y1 + 0.5, 2.78, 3.05, 2.36, 2.66, { uv: UV, t: 0.93 });
+            for (const ax of [-1, 1]) for (const az of [-1, 1]) foot(ST, x + ax * 1.14, az * 1.42, 1.62, 0.82, 0.84, 0.6, 0.62);
+            B.box(ST, x, (Y1 + Y2) / 2, 0, W - 0.3, Y2 - Y1, D - 0.3, { uv: UV, t: 0.94, bottom: true });
+            for (const ax of [-1, 1]) for (const az of [-1, 1]) wood([x + ax * (W / 2 - 0.16), Y1 - 0.1, az * (D / 2 - 0.16)], [x + ax * (W / 2 - 0.16), Y2, az * (D / 2 - 0.16)], 0.34, 0.34);
+            for (let k = 0; k < 4; k++) B.frame({ x, z: 0, yaw: k * Math.PI / 2 }, () => {
+                const ev = k % 2 === 0, e = ev ? 0 : 0.018, d = (ev ? D : W) / 2, hw = (ev ? W : D) / 2, body = (ev ? 1.36 : 1.2);
+                wood([-hw - 0.04, Y1 + 0.02, d - 0.08], [hw + 0.04, Y1 + 0.02, d - 0.08], 0.3, 0.34 + (ev ? 0 : 0.02), 1.15);
+                wood([-hw, 6.42, d - 0.12], [hw, 6.42, d - 0.12], 0.18, 0.2 + (ev ? 0 : 0.02), 1.05);
+                wood([-hw, Y2 - 0.1, d - 0.12], [hw, Y2 - 0.1, d - 0.12], 0.22, 0.24 + (ev ? 0 : 0.02), 1.1);
+                for (const s of [-1, 1]) {
+                    plate(s * (hw - 0.14), Y1 + 0.02, d + 0.07 + e, 0.36 - 2 * e); plate(s * (hw - 0.16), 6.42, d - 0.02 + e, 0.24 - e);
+                    wood([s * (hw - 0.36), 4.75 + e, body + 0.02], [s * (hw - 0.36), Y1 - 0.12, d - 0.12], 0.26, 0.3, 1.05);          // подкос под свесом
+                    wood([s * (hw - 0.36), 4.55 + e, body - 0.04], [s * (hw - 0.36), 5.1 + e, body - 0.04], 0.28, 0.26, 1.0);
+                }
+                for (const s of (ev ? [-0.78, -0.42, 0.42, 0.78] : [-1.1, -0.4, 0.4, 1.1])) wood([s * (ev ? 1 : 1), 7.12, d - 0.1], [s, 7.62, d + 0.26], 0.13, 0.15, 1.02);   // кобылки свеса
+                if (ev) { win('flatw', 0, 6.98, d - 0.14, 0.44, 0.62, 0.11); flag(0, 6.42, d + 0.13, 1.06, 2.5); }
+                else for (const s of [-0.62, 0.62]) wood([s, Y1 + 0.1, d - 0.1], [s, Y2 - 0.1, d - 0.1], 0.24, 0.16, 1.0);
+            });
+            hip(x, 0, 1.78, 1.92, 7.74, 9.72, 0.03);
+        }
+        // стена между башнями: простенки, перемычка, скошенные верхние углы проёма
+        for (const sx of [-1, 1]) {
+            B.box(ST, sx * 3.2, 2.6, 0, 1.1, 6.0, 2 * HZ, { uv: UV, t: 0.96 });
+            for (const sz of [-1, 1]) face(ST, [[sx * 2.66, 4.25, sz * (HZ - 0.03)], [sx * 1.5, 5.6, sz * (HZ - 0.03)], [sx * 2.66, 5.6, sz * (HZ - 0.03)]], [0, 5, 0], { uv: UV, t: 0.92 });
+            face(ST, [[sx * 2.66, 4.25, -HZ + 0.03], [sx * 2.66, 4.25, HZ - 0.03], [sx * 1.5, 5.6, HZ - 0.03], [sx * 1.5, 5.6, -HZ + 0.03]], [sx * 3, 6, 0], { uv: UV, t: 0.7 });
+        }
+        B.box(ST, 0, 6.45, 0, 7.4, 1.74, 2 * HZ, { uv: UV, t: 0.96, bottom: true });
+        for (const yaw of [0, Math.PI]) B.frame({ x: 0, z: 0, yaw }, () => {
+            const z = HZ;
+            for (const s of [-1, 1]) {
+                wood([s * 2.9, 0.3, z + 0.1], [s * 2.9, 5.5, z + 0.1], 0.32, 0.3); wood([s * 2.53, 0.3, z + 0.02], [s * 2.53, 4.45, z + 0.02], 0.3, 0.34, 1.02);
+                frus('mplinth', s * 2.72, z + 0.06, -0.3, 0.64, 0.82, 0.6, 0.76, 0.52, { uv: 0.303, t: 1.05 });
+                for (const y of [1.35, 3.35]) { bar('raw', [s * 2.36, y, z + 0.16], [s * 3.08, y, z + 0.16], 0.22, 0.15, { t: [0.16, 0.17, 0.185], ch: 0.02 }); }
+                wood([s * 2.92, 4.2, z + 0.175], [s * 1.62, 5.56, z + 0.175], 0.26, 0.36, 1.12);                                             // скос проёма
+                plate(s * 1.66, 5.66, z + 0.33, 0.36, 0.42);
+                win('flatw', s * 2.62, 6.5, z, 0.5, 0.5, 0.12);
+                wood([s * 1.72, 5.86, z + 0.2], [s * 1.72, 7.5, z + 0.2], 0.3, 0.24, 1.1);
+                wood([s * 1.0, 6.0, z + 0.12], [s * 1.0, 7.03, z + 0.12], 0.2, 0.18, 1.0);
+            }
+            wood([-3.5, 5.76, z + 0.14], [3.5, 5.76, z + 0.14], 0.3, 0.42, 1.14); wood([-3.4, 7.12, z + 0.06], [3.4, 7.12, z + 0.06], 0.2, 0.2, 1.05);
+            // центральный щипец
+            face(ST, [[-2.02, 7.0, z + 0.08], [2.02, 7.0, z + 0.08], [2.02, 7.22, z + 0.08], [0, 8.92, z + 0.08], [-2.02, 7.22, z + 0.08]], [0, 7.5, 0], { uv: UV, t: 0.95 });
+            wood([-1.0, 7.0, z + 0.14], [-1.0, 7.95, z + 0.14], 0.18, 0.16, 1.0); wood([1.0, 7.0, z + 0.14], [1.0, 7.95, z + 0.14], 0.18, 0.16, 1.0); wood([-1.55, 7.5, z + 0.16], [1.55, 7.5, z + 0.16], 0.16, 0.18, 1.05);
+            for (const s of [-1, 1]) { wood([s * 2.24, 7.08, z + 0.42], [0, 8.98, z + 0.42 + s * 0.012], 0.24, 0.34, 1.12); wood([s * 1.72, 7.0, z + 0.2], [s * 1.95, 7.36, z + 0.5], 0.18, 0.18, 1.0); }
+            plate(0, 8.9, z + 0.58, 0.32, 0.36);
+            flag(0, 8.35, z + 0.34, 1.08, 2.4);
+        });
+        // кровля: щипец (конёк вдоль Z) и низкие скаты до башен
+        const gz = HZ + 0.44, th = 0.14;
+        for (const s of [-1, 1]) {
+            const a = [s * 2.26, 7.16], b = [0, 9.08];
+            face('slate', [[a[0], a[1], -gz], [a[0], a[1], gz], [b[0], b[1], gz], [b[0], b[1], -gz]], [0, 6, 0]);
+            face('fbeam', [[a[0], a[1] - th, -gz], [a[0], a[1] - th, gz], [b[0], b[1] - th, gz], [b[0], b[1] - th, -gz]], [0, 20, 0], { t: 0.55, uv: 1.36 });
+            wood([a[0], a[1] - 0.06, -gz - 0.03], [a[0], a[1] - 0.06, gz + 0.03], 0.18, 0.2, 1.02);
+            for (const sz of [-1, 1]) {
+                face('slate', [[s * 2.12, 7.18, sz * 1.42], [s * 3.62, 7.18, sz * 1.42], [s * 3.62, 7.86, 0], [s * 1.5, 7.86, 0]], [s * 2, 6, 0]);
+                wood([s * 2.15, 7.14, sz * 1.42], [s * 3.5, 7.14, sz * 1.42], 0.16, 0.16, 1.02);
+            }
+        }
+        wood([0, 9.08, -gz - 0.1], [0, 9.08, gz + 0.1], 0.3, 0.2, 1.0);
+        // поднятая решётка
+        const clip = (x) => Math.min(5.5, 5.6 - Math.max(0, Math.abs(x) - 1.5) * 1.16);
+        for (let i = -5; i <= 5; i++) { const x = i * 0.44; if (clip(x) < 4.35) continue; wood([x, 4.2, 0], [x, clip(x), 0], 0.13, 0.13, 0.92); frus('raw', x, 0, 3.86, 0.36, 0.0, 0.0, 0.15, 0.15, { t: [0.16, 0.17, 0.185] }); }
+        for (const y of [4.36, 4.76, 5.16]) { const hx = Math.min(2.62, 1.5 + (5.6 - y) / 1.16); wood([-hx, y, 0.0], [hx, y, 0.0], 0.19, 0.13, 0.98); }
+        const rects = [-1, 1].map(s => ({ x0: Math.min(s * 2.42, s * 6.44), x1: Math.max(s * 2.42, s * 6.44), z0: -1.92, z1: 1.92 }));
+        return { rects, platform: null, w: 13.3, d: 3.9, h: 10.9 };
+    }
+
+    /** fortTower: дозорная башня с открытой площадкой под шатром. Флаги на древках по ±X, знамёна по ±Z. Габарит 7.7 × 5 × 13.3 м. */
+    function buildFortTower(B, cfg) {
+        const K = fortKit(B), { face, frus, bar, wood, plate, flag, hip, foot } = K, ST = 'fstone', UV = 1.2;
+        const YB = 5.62, YD = 7.0, G = 2.05;   // пояс, пол площадки, полуразмер площадки
+        frus(ST, 0, 0, -0.4, YB + 0.4, 2.86, 2.86, 2.86, 2.86, { uv: UV, top: false });
+        for (const ax of [-1, 1]) for (const az of [-1, 1]) foot(ST, ax * 1.26, az * 1.26, 1.66, 1.06, 1.06, 0.62, 0.62);
+        frus(ST, 0, 0, YB, YD - YB, 2.7, 2.7, 2.7, 2.7, { uv: UV, top: false, t: 0.95 });
+        B.box('dplank', 0, YD + 0.06, 0, 2 * G - 0.3, 0.12, 2 * G - 0.3, { bottom: true, t: 0.9 });
+        for (let k = 0; k < 4; k++) B.frame({ x: 0, z: 0, yaw: k * Math.PI / 2 }, () => {
+            const ev = k % 2 === 0, e = ev ? 0 : 0.015;
+            for (let i = 0; i < 4; i++) bar('fblock', [-1.53 + i * 0.765 + 0.012, YB + 0.02 + e, 1.42], [-0.765 + i * 0.765 - 0.012, YB + 0.02 + e, 1.42], 0.28, 0.34, { uv: UV, t: 1.1, jit: 0.1, ch: 0.04 });   // каменный пояс из блоков
+            bar('fblock', [-0.92, 1.42 + e, 1.42], [0.92, 1.42 + e, 1.42], 0.22, 0.24, { uv: UV, t: 1.08, ch: 0.04 });
+            // стрельчатая бойница
+            B.sign('flatw', 0, 4.62, 1.46, 0.36, 1.35);
+            for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) bar('fblock', [s * 0.27, 3.98 + i * 0.36, 1.46], [s * 0.27, 4.32 + i * 0.36, 1.46], 0.2 + (i % 2) * 0.05, 0.2, { uv: UV, t: 1.14, jit: 0.1, ch: 0.03 }); bar('fblock', [s * 0.32, 5.0, 1.47 + s * 0.008], [s * 0.0, 5.44, 1.47 + s * 0.008], 0.22, 0.22, { uv: UV, t: 1.14, ch: 0.03 }); }
+            bar('fblock', [-0.46, 3.88, 1.49], [0.46, 3.88, 1.49], 0.28, 0.2, { uv: UV, t: 1.16, ch: 0.04 });
+            // площадка: обвязка, подкосы, зубцы
+            wood([-G - 0.08, YD - 0.04, G - 0.06], [G + 0.08, YD - 0.04, G - 0.06], 0.26, 0.34 + e, 1.15);
+            for (const s of [-1, 1]) { wood([s * 1.12, 6.02, 1.38], [s * 1.12, 6.84, G - 0.14], 0.24, 0.24, 1.05); plate(s * (G - 0.02), YD - 0.04, G + 0.085 + e, 0.44 - 2 * e); }
+            B.box(ST, 0, YD + 0.42, G - 0.16, 2 * G - 0.06 - (ev ? 0 : 0.56), 0.6, 0.28, { uv: UV, t: 0.98 + e });
+            for (const x of [-0.92, 0.92].concat(ev ? [-1.82, 1.82] : [])) { frus('fblock', x, G - 0.16, YD + 0.66, 0.5, 0.52, 0.34, 0.48, 0.3, { uv: UV, t: 1.1 }); }
+            for (const x of [-0.46, 0.46]) wood([x, YD + 0.2, G + 0.0], [x, YD + 0.78, G + 0.0], 0.3, 0.12, 1.0);
+            // стойки, раскосы, прогоны шатра
+            const p = 1.74, yT = 9.36;
+            wood([-p, YD + 0.1, p], [-p, yT, p], 0.24, 0.24, 1.1); wood([0, YD + 0.7, p], [0, yT, p], 0.2, 0.2, 1.05);
+            for (const s of [-1, 1]) wood([s * (p - 0.05), 8.55, p], [s * (p - 0.75), 9.26, p], 0.16, 0.16, 1.0);
+            wood([-p - 0.2, yT - 0.02, p], [p + 0.2, yT - 0.02, p], 0.22, 0.24 + e, 1.1);
+            if (ev) flag(0, 7.92, G + 0.16, 1.0, 2.3);
+        });
+        for (const s of [-1, 1]) {   // древки по ±X с флагами
+            wood([s * 1.7, 9.16, 0], [s * 3.62, 9.16, 0], 0.1, 0.1, 1.05); bar('gold', [s * 3.6, 9.16, 0], [s * 3.8, 9.16, 0], 0.17, 0.17, { ch: 0.06, t: 0.9 });
+            flag(s * 3.08, 9.16, 0, 1.02, 2.65, { pole: false, amp: 0.06 });
+        }
+        hip(0, 0, 2.36, 2.36, 9.52, 12.25, 0.1);
+        return { rects: [{ x0: -1.66, x1: 1.66, z0: -1.66, z1: 1.66 }], platform: null, w: 4.2, d: 4.2, h: 13.3 };
+    }
+
+    /** barracks: казарма «Синее знамя». Два одинаковых фасада (±Z), сквозной проход вдоль Z (x ±1.5), крылья с коньком вдоль X, центральный щипец, труба в тылу. */
+    function buildBarracks(B, cfg) {
+        const K = fortKit(B), { face, frus, bar, wood, plate, flag, win, foot } = K;
+        const ST = 'mstone', UV = 0.851, SC = [0.8, 0.83, 0.9], PL = 'mplinth', UP = 0.303, HX = 7.65, HZ = 4.15, CZ = 4.62, CX = 3.3, YW = 6.55;   // крылья до HX × ±HZ, центр |x| < CX до ±CZ
+        for (const s of [-1, 1]) {
+            B.box(ST, s * (1.5 + HX) / 2, (YW - 0.4) / 2, 0, HX - 1.5, YW + 0.4, 2 * HZ, { uv: UV, t: SC });                                   // крыло
+            for (const sz of [-1, 1]) B.box(ST, s * (1.5 + CX) / 2, (YW - 0.4) / 2, sz * (CZ - 0.35), CX - 1.5 - 0.02, YW + 0.4, 0.7, { uv: UV, t: SC });   // выступ центра
+        }
+        for (const s of [-1, 1]) {   // стена до ската под свесами крыльев и щёки центрального щипца (без них под крышей было видно небо)
+            for (const sz of [-1, 1]) B.box(ST, s * (3.0 + HX - 0.02) / 2, 6.78, sz * (HZ - 0.16), HX - 0.02 - 3.0, 0.62, 0.3, { uv: UV, t: SC });
+            B.box(ST, s * (CX - 0.17), 7.42, 0, 0.3, 1.9, 2 * CZ - 0.08, { uv: UV, t: SC });
+        }
+        B.box(ST, 0, 5.35, 0, 3.04, 2.4, 2 * CZ - 0.02, { uv: UV, bottom: true, t: SC });                                            // перемычка над проходом (потолок 4.15)
+        B.box(PL, 0, -0.18, 0, 3.3, 0.42, 2 * CZ + 0.5, { uv: UP, t: 1.3 });                                                         // пол прохода (верх +3 см)
+        for (const yaw of [0, Math.PI]) B.frame({ x: 0, z: 0, yaw }, () => {
+            for (const s of [-1, 1]) {
+                // контрфорсы и стойки
+                foot(PL, s * (HX - 0.1), HZ - 0.1, 2.35, 1.5, 1.36, 0.82, 0.8, { uv: UP, t: 1.9 }); foot(PL, s * (CX - 0.06), CZ - 0.06, 2.35, 1.22, 1.1, 0.76, 0.72, { uv: UP, t: 1.9 });
+                wood([s * (HX - 0.04), 2.2, HZ - 0.04], [s * (HX - 0.04), YW, HZ - 0.04], 0.5, 0.5); wood([s * (CX - 0.05), 2.2, CZ - 0.02], [s * (CX - 0.05), 8.0, CZ - 0.02], 0.48, 0.44);
+                wood([s * CX, 4.26, HZ + 0.08], [s * (HX + 0.1), 4.26, HZ + 0.08], 0.3, 0.4, 1.14); wood([s * CX, YW - 0.12, HZ + 0.04], [s * (HX + 0.1), YW - 0.12, HZ + 0.04], 0.3, 0.32, 1.1);
+                plate(s * (HX - 0.04), 4.26, HZ + 0.24, 0.62, 0.54); plate(s * (HX - 0.04), YW + 0.1, HZ + 0.27, 0.6, 0.48);
+                wood([s * (HX - 0.04), 3.2, HZ + 0.2], [s * (HX - 0.04), 4.1, HZ + 0.36], 0.32, 0.26, 1.05); wood([s * (HX - 0.04), 5.7, HZ + 0.2], [s * (HX - 0.04), 6.5, HZ + 0.5], 0.32, 0.26, 1.05);   // кронштейны
+                win('flat', s * 5.72, 5.52, HZ, 0.88, 0.8, 0.2);
+                // портал: стойки, скос арки, накладки
+                wood([s * 2.36, 0.4, CZ + 0.1], [s * 2.36, 4.1, CZ + 0.1], 0.44, 0.36); wood([s * 1.74, 0.4, CZ + 0.02], [s * 1.74, 4.1, CZ + 0.02], 0.4, 0.34, 1.05);
+                frus(PL, s * 2.05, CZ + 0.1, -0.3, 0.76, 1.24, 0.7, 1.12, 0.6, { uv: UP, t: 2.1 });
+                wood([s * 1.5, 3.3, CZ - 0.02], [s * 0.72, 4.1, CZ - 0.02], 0.26, 0.24, 1.0);
+                wood([s * 2.88, 4.05, CZ + 0.22], [s * 1.36, 5.36, CZ + 0.22], 0.34, 0.42, 1.14);
+                plate(s * 2.78, 4.12, CZ + 0.42, 0.46); plate(s * 1.36, 5.36, CZ + 0.42, 0.44); plate(s * 2.05, 6.2, CZ + 0.36, 0.48, 0.52); plate(s * 2.36, 1.9, CZ + 0.28, 0.4, 0.46);
+                // щипец: стойки, окна
+                wood([s * 1.62, 6.3, CZ + 0.1], [s * 1.62, 9.15, CZ + 0.1], 0.36, 0.26, 1.08); win('flat', s * 2.35, 7.55, CZ, 0.42, 0.86, 0.16);
+                wood([s * 2.7, 8.1, CZ + 0.09], [s * 2.35, 8.5, CZ + 0.09 + s * 0.006], 0.16, 0.18, 1.05); wood([s * 2.0, 8.1, CZ + 0.09], [s * 2.35, 8.5, CZ + 0.09 - s * 0.006], 0.16, 0.18, 1.05);   // стрелка над окном
+                flag(s * 3.75, 6.42, CZ + 0.6, 1.6, 3.8);
+                wood([s * 3.2, 6.42, CZ - 0.02], [s * 3.2, 6.42, CZ + 0.62], 0.12, 0.12, 1.0); wood([s * 4.35, 6.42, HZ], [s * 4.35, 6.42, CZ + 0.62], 0.12, 0.12, 1.0);
+            }
+            wood([-1.42, 5.36, CZ + 0.18], [1.42, 5.36, CZ + 0.18], 0.32, 0.4, 1.14); wood([-2.6, 4.24, CZ + 0.08], [2.6, 4.24, CZ + 0.08], 0.36, 0.36, 1.12);
+            wood([-3.62, 6.2, CZ + 0.12], [3.62, 6.2, CZ + 0.12], 0.34, 0.42, 1.14); wood([0, 5.5, CZ + 0.08], [0, 6.05, CZ + 0.08], 0.34, 0.2, 1.05);
+            face(ST, [[-CX, YW - 0.05, CZ - 0.02], [CX, YW - 0.05, CZ - 0.02], [CX, 8.34, CZ - 0.02], [0, 11.32, CZ - 0.02], [-CX, 8.34, CZ - 0.02]], [0, 7, 0], { uv: UV, t: SC });
+            for (const y of [7.0, 7.65, 8.3]) wood([-1.5, y, CZ + 0.05], [1.5, y, CZ + 0.05], 0.14, 0.2, 0.95);
+            wood([-1.6, 9.05, CZ + 0.14], [1.6, 9.05, CZ + 0.14], 0.2, 0.24, 1.08); wood([0, 9.1, CZ + 0.1], [0, 10.9, CZ + 0.1], 0.36, 0.24, 1.1);
+            for (const s of [-1, 1]) {
+                wood([s * 4.42, 7.42, CZ + 0.78], [0, 11.42, CZ + 0.78 + s * 0.015], 0.34, 0.46, 1.14);
+                for (const k of [0.1, 0.5]) { const L = Math.hypot(4.42, 4), px = s * 4.42 * (1 - k), py = 7.42 + 4 * k; bar('raw', [px + s * 0.27, py - 0.245, CZ + 0.8], [px - s * 0.27, py + 0.245, CZ + 0.8], 0.46, 0.6, { t: [0.17, 0.18, 0.2], ch: 0.05 }); }
+                wood([s * 3.3, 7.4, CZ + 0.1], [s * 3.62, 8.05, CZ + 0.66], 0.26, 0.24, 1.05);                                                     // кронштейн щипца
+            }
+            bar('raw', [0, 10.86, CZ + 0.8], [0, 11.5, CZ + 0.8], 0.6, 0.48, { t: [0.17, 0.18, 0.2], ch: 0.06 });
+            flag(0, 9.72, CZ + 0.42, 1.48, 3.25);
+        });
+        // торцы крыльев
+        const RY = 10.0, EZ = 4.98, EY = 6.62;   // конёк крыльев, свес
+        for (const s of [-1, 1]) B.frame({ x: 0, z: 0, yaw: s * Math.PI / 2 }, () => {
+            const z = HX;
+            face(ST, [[-HZ, YW, z], [HZ, YW, z], [HZ, 7.12, z], [0, 9.95, z], [-HZ, 7.12, z]], [0, 7, 0], { uv: UV, t: SC });
+            wood([-HZ - 0.02, 4.26, z + 0.06], [HZ + 0.02, 4.26, z + 0.06], 0.32, 0.42, 1.14); wood([-HZ - 0.02, YW + 0.1, z + 0.08], [HZ + 0.02, YW + 0.1, z + 0.08], 0.34, 0.42, 1.12);
+            for (const q of [-1, 1]) {
+                plate(q * (HZ - 0.08), 4.26, z + 0.24, 0.6, 0.54); plate(q * (HZ - 0.02), YW + 0.12, z + 0.28, 0.7, 0.52);
+                wood([q * 0.95, YW + 0.2, z + 0.06], [q * 0.95, 8.95, z + 0.06], 0.3, 0.2, 1.08);
+                wood([q * (EZ + 0.02), EY + 0.02, z + 0.56], [0, RY + 0.08, z + 0.56 + q * 0.012], 0.32, 0.4, 1.12);
+                wood([q * (HZ - 0.06), 5.6, z + 0.14], [q * (HZ - 0.06), 6.5, z + 0.42], 0.3, 0.26, 1.05); wood([q * (HZ - 0.06), 3.2, z + 0.14], [q * (HZ - 0.06), 4.1, z + 0.32], 0.3, 0.26, 1.05);
+                wood([q * 0.34, 7.95, z + 0.09], [0, 8.42, z + 0.09 + q * 0.006], 0.18, 0.18, 1.05);
+            }
+            win('flat', 0, 5.4, z, 1.7, 0.86, 0.2); win('flat', 0, 7.55, z, 0.62, 0.72, 0.16);
+            plate(0, RY - 0.02, z + 0.74, 0.5, 0.56);
+        });
+        // кровля крыльев: конёк вдоль X; у центра уходит под скаты щипца
+        const RX = HX + 0.62, th = 0.16;
+        for (const sz of [-1, 1]) for (const s of [-1, 1]) {
+            face('slate', [[s * 0.4, EY + 0.1, sz * EZ], [s * RX, EY + 0.1, sz * EZ], [s * RX, RY + 0.12, 0], [s * 0.4, RY + 0.12, 0]].map((p, i) => i === 0 ? [s * 3.25, p[1], p[2]] : p), [0, 5, 0]);
+            face('fbeam', [[s * CX, EY + 0.1 - th, sz * EZ], [s * RX, EY + 0.1 - th, sz * EZ], [s * RX, RY + 0.12 - th, 0], [s * CX, RY + 0.12 - th, 0]], [0, 30, 0], { t: 0.55, uv: 1.36 });
+            wood([s * 3.55, EY + 0.02, sz * EZ], [s * (RX - 0.02), EY + 0.02, sz * EZ], 0.2, 0.24, 1.08);
+        }
+        for (const s of [-1, 1]) { wood([s * 1.0, RY + 0.14, 0], [s * (RX + 0.02), RY + 0.14, 0], 0.4, 0.22, 1.02); }
+        // кровля щипца: конёк вдоль Z
+        const GZ = CZ + 0.82;
+        for (const s of [-1, 1]) {
+            face('slate', [[s * 4.4, 7.52, -GZ], [s * 4.4, 7.52, GZ], [0, 11.52, GZ], [0, 11.52, -GZ]], [0, 6, 0]);
+            for (const sz of [-1, 1]) face('fbeam', [[s * 4.4, 7.36, sz * (HZ - 0.4)], [s * 4.4, 7.36, sz * GZ], [0, 11.36, sz * GZ], [0, 11.36, sz * (HZ - 0.4)]], [0, 30, 0], { t: 0.55, uv: 1.36 });
+            for (const sz of [-1, 1]) wood([s * 4.4, 7.44, sz * 3.3], [s * 4.4, 7.44, sz * (GZ - 0.02)], 0.22, 0.24, 1.05);
+        }
+        wood([0, 11.54, -GZ - 0.06], [0, 11.54, GZ + 0.06], 0.42, 0.24, 1.0);
+        // труба
+        frus(ST, 5.82, -2.2, 6.6, 4.7, 1.24, 1.24, 1.16, 1.16, { uv: UV, top: false, t: SC }); frus(PL, 5.82, -2.2, 11.24, 0.24, 1.3, 1.3, 1.46, 1.46, { uv: UP, t: 1.9, bottom: true, top: false }); frus(PL, 5.82, -2.2, 11.46, 0.36, 1.46, 1.46, 1.42, 1.42, { uv: UP, t: 2.1 });
+        B.box('dark', 5.82, 11.84, -2.2, 0.8, 0.02, 0.8, { t: 0.2 });
+        const rects = [-1, 1].map(s => ({ x0: Math.min(s * 1.56, s * 8.3), x1: Math.max(s * 1.56, s * 8.3), z0: -4.75, z1: 4.75 }));
+        return { rects, platform: null, w: 17, d: 11, h: 12 };
+    }
+
     // ------------------------------------------------------------------ вход в Храм Стихий (саванна): врата-пилоны с печатью
     // Фасад — локальный +Z. Два пилона с рунами четырёх стихий, архитрав с карнизом, между ними — светящаяся печать-портал.
     function buildTempleGate(B, cfg) {
@@ -2577,8 +2929,8 @@
     }
     const _v2 = new THREE.Vector2();
 
-    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, beachStair: buildBeachStair, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, marketStall: buildMarketStall, fountain: buildFountain, buildTempleGate };
-    const CAMERA_BLOCK = { seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'], marketStall: [], fountain: [], beachStair: [] };
+    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, beachStair: buildBeachStair, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, fortGate: buildFortGate, fortTower: buildFortTower, barracks: buildBarracks, marketStall: buildMarketStall, fountain: buildFountain, buildTempleGate };
+    const CAMERA_BLOCK = { fortGate: ['fstone', 'mstone', 'fbeam', 'slate'], fortTower: ['fstone', 'mstone', 'fbeam', 'slate'], barracks: ['mstone', 'mplinth', 'fbeam', 'slate'], seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'], marketStall: [], fountain: [], beachStair: [] };
 
     // ------------------------------------------------------------------ менеджер локации
     class AveloraTown {

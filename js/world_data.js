@@ -2710,6 +2710,17 @@ window.LOCATIONS = {
                 // Основание (цоколь террасы и корпуса) западной стороной на x = 86 вдоль дороги; крыльцо и навес выступают до x ≈ 84.6…85; охват x 84.6…99.1, z ≈ −41.5…−28.5 (r = π: локальный +X → мир −X, локальный +Z → мир −Z)
                 { id: 'rl_blue_lodge', type: 'lodge', x: 92.4, z: -31.04, r: Math.PI, W: 15.0, D: 16.0, TD: 6.1 },   // 2026-12-02: сдвинут к Meshy-дому: задний край цоколя на z = −27.0; терраса удлинена (глубина 6.1 вместо 4.2), её передний край (настил и цоколь) на z = −41.0, лестница выступает до z ≈ −41.9
                 { id: 'rl_barracks_yard', type: 'royalCorral', x: 102.75, z: 14.45, r: -Math.PI / 2, W: 16.1, D: 14.5, noFront: true, noShelter: true },
+                // Крепость (2026-12-23, town.js): процедурные ворота, дозорные башни и казарма вместо Meshy-моделей (те же место, габарит и проходы).
+                // prep: false — площадки и расчистка прежние. Откат: убрать эти строки и вернуть props starlit_castle_gate / azure_starwatch_tower (те же x, z, r; s 7) и barracks (90.58; 14.44; r −π/2; over oldCellar).
+                { id: 'rl_gate_south', type: 'fortGate', x: 56.5, z: 50.0, r: Math.PI, prep: false },
+                { id: 'rl_gate_west', type: 'fortGate', x: -35.0, z: 0.0, r: Math.PI / 2, prep: false },
+                { id: 'rl_gate_east', type: 'fortGate', x: 115.0, z: 0.0, r: -Math.PI / 2, prep: false },
+                { id: 'rl_tower_se', type: 'fortTower', x: 115.0, z: 50.0, r: 0, prep: false },
+                { id: 'rl_tower_ne', type: 'fortTower', x: 115.0, z: -39.0, r: 0, prep: false },
+                { id: 'rl_tower_s', type: 'fortTower', x: 10.8, z: 50.0, r: 0, prep: false },
+                { id: 'rl_tower_sw', type: 'fortTower', x: -35.0, z: 50.0, r: 0, prep: false },
+                { id: 'rl_tower_nw', type: 'fortTower', x: -35.0, z: -39.0, r: 0, prep: false },
+                { id: 'rl_barracks', type: 'barracks', x: 90.58, z: 14.44, r: -Math.PI / 2, prep: false },
                 // Городская стена (town.js castleWall): 8 модулей по 5 м = 40 м, тонкая плоская; концы заходят в тело башен.
                 // Идёт строго на запад (z=50) от западной башни ворот (x≈51.7) до дозорной башни (x=10.8).
                 { id: 'rl_wall_gate_to_tower', type: 'castleWall', x: 51.3, z: 50.0, r: -Math.PI / 2, sections: 8 },
@@ -2948,19 +2959,13 @@ window.LOCATIONS = {
             { id: 'rl.mk_pallet', prop: 'cargo3_pallet_tarp', x: -16.40, z: -23.40, r: 0.20, s: 1.0, yFrom: [71.0, 0.0] },
             { id: 'rl.mk_barrels', prop: 'cargo2_barrels_group', x: 13.90, z: -23.30, r: 0.40, s: 1.0, yFrom: [71.0, 0.0] },
             // Южные городские ворота. Фасад на юг, проход открыт; препятствия только на башнях.
-            { id: 'runeLands.starlit_castle_gate', prop: 'starlit_castle_gate', x: 56.5, z: 50.0, r: Math.PI, s: 7.0 },
+            // 2026-12-23: все ворота (3) и дозорные башни (5) процедурные — town.buildings rl_gate_* / rl_tower_* (town.js fortGate / fortTower), места прежние
             // Дозорная башня (Meshy Azure Starwatch Tower): стоит на земле в конце стены (западный конец, 40 м от ворот)
-            { id: 'runeLands.starwatch_tower_1', prop: 'azure_starwatch_tower', x: 10.8, z: 50.0, r: 0, s: 7.0 },
             // 2026-12-03: западная дозорная башня на углу порта и города (x −35, z −39); от неё на юг по x = −35 идёт западная стена (rl_wall_west) и дорога
-            { id: 'runeLands.starwatch_tower_2', prop: 'azure_starwatch_tower', x: -35.0, z: -39.0, r: 0, s: 7.0 },
             // 2026-12-03: западные городские ворота (центр x −35, z 0; башни ворот z ±2.35…6.44, проход 4.7 м; фасад наружу, на запад) и угловая дозорная башня на углу стен (−35; 50)
-            { id: 'runeLands.starlit_castle_gate_west', prop: 'starlit_castle_gate', x: -35.0, z: 0.0, r: Math.PI / 2, s: 7.0 },
-            { id: 'runeLands.starwatch_tower_3', prop: 'azure_starwatch_tower', x: -35.0, z: 50.0, r: 0, s: 7.0 },
             // 2026-12-03: восточные городские ворота (центр x 115, z 0, над залом подвала x 87.6…117.6: over; фасад наружу, на восток) и угловая башня (115; 50)
-            { id: 'runeLands.starlit_castle_gate_east', prop: 'starlit_castle_gate', x: 115.0, z: 0.0, r: -Math.PI / 2, s: 7.0, over: 'oldCellar' },
-            { id: 'runeLands.starwatch_tower_4', prop: 'azure_starwatch_tower', x: 115.0, z: 50.0, r: 0, s: 7.0 },
+            // башня (115; 50) с 2026-12-23 процедурная (town.buildings: rl_tower_se, town.js fortTower)
             // 2026-12-03: северо-восточная башня (115; −39) — конец восточной стены (стена и дорога идут к ней изнутри города)
-            { id: 'runeLands.starwatch_tower_5', prop: 'azure_starwatch_tower', x: 115.0, z: -39.0, r: 0, s: 7.0 },
             // «Рунные врата»: Meshy-часовня над входом в старый подвал (cellars[0], x65 z16); дверь на запад, неф — над траншеей, колокольня в глубине
             { id: 'runeLands.rune_chapel', prop: 'rune_chapel', x: 65.0, z: 0.0, r: -Math.PI / 2, dy: -0.08, over: 'oldCellar' },
             // «Старинный дом с синими крышами» (Meshy Moonlit Hearth Cottage, S=9.5, 90k тр.): фасадом на запад к поперечной дороге (ось x=57.1),
@@ -2972,7 +2977,7 @@ window.LOCATIONS = {
             // сдвинут на север за академию через 2 м: южный край z=−28, тянется на север до z≈−46
             { id: 'runeLands.hearth_cottage', prop: 'hearth_cottage', x: 90.88, z: -15.0, r: -Math.PI / 2, dy: -0.05, over: 'oldCellar' },   // за академией, над залом подвала: угол с верандой (без входной лестницы) в (x 86, z −6), фасад на запад, севернее главной улицы; лестница и пристройка выступают до x ≈ 83.5   // 2026-12-02: сдвинут на +2.48 по x (было 88.4): основание пристройки (самая выдвинутая к дороге часть цоколя, модель x 83.52) теперь на x = 86; дом по-прежнему над залом подвала (over)
             // Казарма «Синее знамя» (Meshy Blue_Banner_Lodge, S=9.0, 666k→140k тр.; проход-ворота с двумя фасадами и баннерами, дымовая труба в тыловой половине): за конюшней, через заднюю дорогу (x 78); фасад на запад к дороге, труба на востоке (назад от дороги); цоколь: СЗ угол (x 86, z 6), здание тянется на юг до z≈23; крыша/второй этаж выступают на 1 м к дороге (x 85); над залом подвала (z < 15): препятствия только наверху
-            { id: 'runeLands.barracks', prop: 'barracks', x: 90.58, z: 14.44, r: -Math.PI / 2, dy: -0.05, over: 'oldCellar' },
+            // с 2026-12-23 казарма процедурная (town.buildings: rl_barracks, town.js barracks) на том же месте
             // конюшня «Синяя подкова» (Meshy Blue Horseshoe Inn, S=9.5, 90k тр.): восточная сторона поперечной дороги, СЗ угол основания (63; 8), тянется на ЮВ до (73.6; 25.9); фасад на запад, к дороге; стойла — южный конец
             { id: 'runeLands.blue_horseshoe_stable', prop: 'blue_horseshoe_stable', x: 68.13, z: 16.96, r: -Math.PI / 2, dy: -0.05 },
             // каменный коттедж (Meshy Moonlit Hearth Cottage 1029103728, S=6.65, 90k тр.): с 2026-12-02 стоит у городской стены (на юге, z 50), повёрнут на 90° (было r π, дверь на север, напротив таверны):
