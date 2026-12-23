@@ -564,7 +564,6 @@
         M.mplinth = mp ? std(mp, T.stone.bump, { roughness: 0.9,  bumpScale: 1.0 }) : M.stone;
         M.raw = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.93, metalness: 0, vertexColors: true });   // сырое дерево без текстуры: цвет задаётся вершинами (как мостик домашнего лагеря)
         M.mbeam = mb ? std(mb, null, { roughness: 0.85 }) : M.wood;
-        M.fbeam = mb ? std(mb, null, { roughness: 0.8, color: new THREE.Color(1.75, 2.0, 2.45) }) : M.wood;   // светлый золотистый брус крепости (как у Meshy-ворот)
         M.mdoor = md ? new THREE.MeshStandardMaterial({ map: md, roughness: 0.8, metalness: 0, vertexColors: true, emissive: 0x2a1806, emissiveMap: md, emissiveIntensity: 0.25 }) : M.wood;
         M.mwin = mw ? new THREE.MeshStandardMaterial({ map: mw, roughness: 0.8, metalness: 0, vertexColors: true, emissive: 0x3a2508, emissiveMap: mw, emissiveIntensity: 0.35 }) : M.glass;
         // окно без цветочного ящика для первого этажа: верх картинки (рама, ставни, стекло) + каменная стена и деревянный подоконник, собранные на canvas
@@ -2307,7 +2306,7 @@
             const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
             if (o.caps !== false) for (const p of [a, b]) face(mat, ring.map(r => at(p, r)), mid, { t: Array.isArray(o.t) ? o.t : (o.t || 1) * 0.92, uv: 1.36 });
         };
-        const wood = (a, b, w, t, k, o) => bar('fbeam', a, b, w, t, Object.assign({ t: k === undefined ? 1.12 : k, jit: 0.12 }, o || {}));
+        const wood = (a, b, w, t, k, o) => bar('mbeam', a, b, w, t, Object.assign({ t: (k === undefined ? 1.12 : k) * 0.92, jit: 0.1 }, o || {}));
         /** Кованая накладка на грани +Z рамки (центр на плоскости z). */
         const plate = (x, y, z, w, h) => { bar('raw', [x, y, z - 0.04], [x, y, z + 0.045], w, h || w, { t: IRON, ch: 0.035 }); bar('raw', [x, y, z + 0.03], [x, y, z + 0.085], 0.09, 0.09, { t: [0.2, 0.21, 0.23], ch: 0.025 }); };
         /** Знамя на грани +Z рамки: ткань со складками, перекладина с золотыми шарами, петли. yT — перекладина. */
@@ -2342,8 +2341,8 @@
                 wood(lo[i], mi[i], 0.24, 0.2, 0.98); wood(mi[i], hi[i], 0.24, 0.2, 0.98);
                 const e = 0.02; wood([lo[i][0] * (1 + e) - x * e, yE - 0.03, lo[i][2] * (1 + e) - z * e], [lo[j][0] * (1 + e) - x * e, yE - 0.03, lo[j][2] * (1 + e) - z * e], 0.2, 0.2 + (i % 2) * 0.02, 1.08);
             }
-            face('fbeam', C(0.97, yE - 0.06), [x, yE + 1, z], { t: 0.55, uv: 1.36 });
-            frus('fbeam', x, z, yA - 0.14, 0.36, 0.44, 0.44, 0.08, 0.08, { t: 1.0, uv: 1.36 });
+            face('mbeam', C(0.97, yE - 0.06), [x, yE + 1, z], { t: 0.55, uv: 1.36 });
+            frus('mbeam', x, z, yA - 0.14, 0.36, 0.44, 0.44, 0.08, 0.08, { t: 1.0, uv: 1.36 });
         };
         /** Контрфорс из двух ярусов с каменной подошвой и скошенным верхом. */
         const foot = (mat, x, z, h, w0, d0, w1, d1, o) => {
@@ -2414,7 +2413,7 @@
         for (const s of [-1, 1]) {
             const a = [s * 2.26, 7.16], b = [0, 9.08];
             face('slate', [[a[0], a[1], -gz], [a[0], a[1], gz], [b[0], b[1], gz], [b[0], b[1], -gz]], [0, 6, 0]);
-            face('fbeam', [[a[0], a[1] - th, -gz], [a[0], a[1] - th, gz], [b[0], b[1] - th, gz], [b[0], b[1] - th, -gz]], [0, 20, 0], { t: 0.55, uv: 1.36 });
+            face('mbeam', [[a[0], a[1] - th, -gz], [a[0], a[1] - th, gz], [b[0], b[1] - th, gz], [b[0], b[1] - th, -gz]], [0, 20, 0], { t: 0.55, uv: 1.36 });
             wood([a[0], a[1] - 0.06, -gz - 0.03], [a[0], a[1] - 0.06, gz + 0.03], 0.18, 0.2, 1.02);
             for (const sz of [-1, 1]) {
                 face('slate', [[s * 2.12, 7.18, sz * 1.42], [s * 3.62, 7.18, sz * 1.42], [s * 3.62, 7.86, 0], [s * 1.5, 7.86, 0]], [s * 2, 6, 0]);
@@ -2535,7 +2534,7 @@
         const RX = HX + 0.62, th = 0.16;
         for (const sz of [-1, 1]) for (const s of [-1, 1]) {
             face('slate', [[s * 0.4, EY + 0.1, sz * EZ], [s * RX, EY + 0.1, sz * EZ], [s * RX, RY + 0.12, 0], [s * 0.4, RY + 0.12, 0]].map((p, i) => i === 0 ? [s * 3.25, p[1], p[2]] : p), [0, 5, 0]);
-            face('fbeam', [[s * CX, EY + 0.1 - th, sz * EZ], [s * RX, EY + 0.1 - th, sz * EZ], [s * RX, RY + 0.12 - th, 0], [s * CX, RY + 0.12 - th, 0]], [0, 30, 0], { t: 0.55, uv: 1.36 });
+            face('mbeam', [[s * CX, EY + 0.1 - th, sz * EZ], [s * RX, EY + 0.1 - th, sz * EZ], [s * RX, RY + 0.12 - th, 0], [s * CX, RY + 0.12 - th, 0]], [0, 30, 0], { t: 0.55, uv: 1.36 });
             wood([s * 3.55, EY + 0.02, sz * EZ], [s * (RX - 0.02), EY + 0.02, sz * EZ], 0.2, 0.24, 1.08);
         }
         for (const s of [-1, 1]) { wood([s * 1.0, RY + 0.14, 0], [s * (RX + 0.02), RY + 0.14, 0], 0.4, 0.22, 1.02); }
@@ -2543,7 +2542,7 @@
         const GZ = CZ + 0.82;
         for (const s of [-1, 1]) {
             face('slate', [[s * 4.4, 7.52, -GZ], [s * 4.4, 7.52, GZ], [0, 11.52, GZ], [0, 11.52, -GZ]], [0, 6, 0]);
-            for (const sz of [-1, 1]) face('fbeam', [[s * 4.4, 7.36, sz * (HZ - 0.4)], [s * 4.4, 7.36, sz * GZ], [0, 11.36, sz * GZ], [0, 11.36, sz * (HZ - 0.4)]], [0, 30, 0], { t: 0.55, uv: 1.36 });
+            for (const sz of [-1, 1]) face('mbeam', [[s * 4.4, 7.36, sz * (HZ - 0.4)], [s * 4.4, 7.36, sz * GZ], [0, 11.36, sz * GZ], [0, 11.36, sz * (HZ - 0.4)]], [0, 30, 0], { t: 0.55, uv: 1.36 });
             for (const sz of [-1, 1]) wood([s * 4.4, 7.44, sz * 3.3], [s * 4.4, 7.44, sz * (GZ - 0.02)], 0.22, 0.24, 1.05);
         }
         wood([0, 11.54, -GZ - 0.06], [0, 11.54, GZ + 0.06], 0.42, 0.24, 1.0);
@@ -2555,7 +2554,7 @@
     }
 
     // ------------------------------------------------------------------ конюшня и кузница (2026-12-23): замена Meshy blue_horseshoe_stable / ember_forge
-    // Те же место, габарит и непроходимые зоны; без цветов. Каркас fbeam по штукатурке, черепица slate, вывески — canvas.
+    // Те же место, габарит и непроходимые зоны; без цветов. Каркас mbeam (дерево как у дома с террасой и таверны) по штукатурке, черепица slate, вывески — canvas.
     function makeCraftSignTex(kind) {   // вывеска 256×192: тёмная доска, кремовая рамка; 'shoe' — подкова, 'anvil' — молот и наковальня
         const W = 256, H = 192, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), rnd = mulberry32(kind === 'shoe' ? 5 : 6), CR = '#e6d8b0';
         g.fillStyle = '#5b3415'; g.fillRect(0, 0, W, H);
@@ -2582,7 +2581,7 @@
             [-1, 1].forEach((s, i) => {
                 const z = c + s * run[i], y = yE[i], k = (yR - y) / run[i];
                 face('slate', [[x0, y, z], [x1, y, z], [x1, yR, c], [x0, yR, c]], [(x0 + x1) / 2, y - 3, c]);
-                face('fbeam', [[x0, y - th, z], [x1, y - th, z], [x1, yR - th, c], [x0, yR - th, c]], [(x0 + x1) / 2, yR + 9, c], { t: 0.5, uv: 1.36 });
+                face('mbeam', [[x0, y - th, z], [x1, y - th, z], [x1, yR - th, c], [x0, yR - th, c]], [(x0 + x1) / 2, yR + 9, c], { t: 0.5, uv: 1.36 });
                 wood([x0 + 0.02, y - 0.09, z], [x1 - 0.02, y - 0.09, z], 0.14, 0.22, 1.05);
                 if (o.tails !== false) { const n = Math.max(2, Math.round((x1 - x0) / 1.15)); for (let q = 1; q < n; q++) { const x = x0 + (x1 - x0) * q / n; wood([x, y - th - 0.1 + k * 0.6, z - s * 0.6], [x, y - th - 0.1 + k * 0.02, z - s * 0.02], 0.15, 0.17, 0.95); } }
                 for (const [on, x, d] of [[o.e0, x0, -1], [o.e1, x1, 1]]) if (on) wood([x + d * (0.02 + i * 0.013), y - 0.12, z + s * 0.06], [x + d * (0.02 + i * 0.013), yR - 0.02, c], 0.24, 0.38, 1.1);
@@ -2633,7 +2632,7 @@
         };
         /** Щит вывески на грани +Z рамки (доска с рамой); both — картинка с двух сторон. */
         const board = (mat, x, y, z, w, h, both) => {
-            B.box('fbeam', x, y, z, w + 0.1, h + 0.1, 0.08, { bottom: true, uv: 1.36, t: 0.8 });
+            B.box('mbeam', x, y, z, w + 0.1, h + 0.1, 0.08, { bottom: true, uv: 1.36, t: 0.8 });
             B.sign(mat, x, y, z + 0.055, w, h); if (both) { const F = B.fr || {}, yw = F.yaw || 0, P = [x * Math.cos(yw) + z * Math.sin(yw) + (F.x || 0), -x * Math.sin(yw) + z * Math.cos(yw) + (F.z || 0)]; B.frame({ x: P[0], z: P[1], yaw: yw + Math.PI }, () => B.sign(mat, 0, y, 0.055, w, h)); }
         };
         /** Вывеска на кронштейне: от точки (x, z) вперёд по +Z рамки. */
@@ -2706,7 +2705,7 @@
         // эркер над лавкой и тент
         dormer(-4.75, zf + 0.85, zf - 2.2, 1.12, 3.78, 5.25, 7.1, 4.72, 0.78, 0.9);
         for (const s of [-1, 1]) wood([-4.75 + s * 0.95, 3.0, zf + 0.06], [-4.75 + s * 0.95, 3.8, zf + 0.72], 0.18, 0.2, 1.0);
-        face('fbeam', [[-5.87, 3.78, zf], [-3.63, 3.78, zf], [-3.63, 3.78, zf + 0.85], [-5.87, 3.78, zf + 0.85]], [-4.75, 5, zf], { t: 0.6, uv: 1.36 });
+        face('mbeam', [[-5.87, 3.78, zf], [-3.63, 3.78, zf], [-3.63, 3.78, zf + 0.85], [-5.87, 3.78, zf + 0.85]], [-4.75, 5, zf], { t: 0.6, uv: 1.36 });
         awning(-8.25, -3.4, zf + 0.72, 3.66, zf + 2.75, 2.86, [-8.05, -3.6], 0.5);
         counter(-7.75, -5.1, zf + 2.3, 0.7, 1.02);
         // ---------- навес со стойлами
@@ -2797,7 +2796,7 @@
         // меха слева от горна
         for (const s of [-1, 1]) plank(3.85, 1.35 + s * 0.2, GZ + 0.1, 1.0, 0.06, 0.8, 0, 2, { rz: s * 0.14 }); frus('cloth', 3.85, GZ + 0.1, 1.17, 0.36, 0.9, 0.7, 0.9, 0.7, { t: [0.09, 0.04, 0.02] }); bar('raw', [4.3, 1.4, GZ + 0.1], [4.75, 1.62, GZ + 0.1], 0.1, 0.1, { t: IR }); for (const s of [-1, 1]) wood([3.55 + (s > 0 ? 0.6 : 0), FY, GZ + 0.1], [3.55 + (s > 0 ? 0.6 : 0), 1.14, GZ + 0.1], 0.14, 0.5, 1.0);
         // наковальня на колоде
-        const AX = 4.1, AZ = 1.6; B.cyl('fbeam', AX, FY - 0.05, AZ, 0.42, 0.38, 0.62, 12, { uv: 1.36, t: 0.85 }); B.cyl('fbeam', AX, FY + 0.565, AZ, 0.38, 0.0, 0.01, 12, { t: 0.7 });
+        const AX = 4.1, AZ = 1.6; B.cyl('mbeam', AX, FY - 0.05, AZ, 0.42, 0.38, 0.62, 12, { uv: 1.36, t: 0.85 }); B.cyl('mbeam', AX, FY + 0.565, AZ, 0.38, 0.0, 0.01, 12, { t: 0.7 });
         for (const y of [0.12, 0.44]) B.cyl('raw', AX, FY + y, AZ, 0.43 - y * 0.06, 0.43 - y * 0.06, 0.07, 12, { t: IR });
         const AY = FY + 0.57; frus('raw', AX, AZ, AY, 0.12, 0.56, 0.36, 0.5, 0.3, { t: IR }); frus('raw', AX, AZ, AY + 0.1, 0.2, 0.36, 0.2, 0.3, 0.17, { t: IR }); frus('raw', AX, AZ, AY + 0.28, 0.08, 0.3, 0.17, 0.66, 0.26, { t: IR }); B.box('raw', AX, AY + 0.42, AZ, 0.7, 0.14, 0.27, { t: [0.19, 0.2, 0.22], bottom: true });
         B.frame({ x: AX - 0.34, z: AZ, yaw: 0 }, () => { const n = 8, r = 0.12, y = AY + 0.42; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832; face('raw', [[0, y + Math.sin(a) * r * 0.55, Math.cos(a) * r], [0, y + Math.sin(b) * r * 0.55, Math.cos(b) * r], [-0.42, y + 0.05, 0]], [-0.1, y, 0], { t: [0.17, 0.18, 0.2] }); } });
@@ -2808,10 +2807,10 @@
         for (let i = 0; i < 4; i++) { const x = 1.8 + i * 0.42, z = ZB + 0.24; wood([x, 1.75 + (i % 2) * 0.12, z], [x, 2.4, z], 0.05, 0.05, 1.1, { ch: 0.012 }); bar('raw', [x - 0.13, 2.38, z], [x + 0.13, 2.38, z], 0.1, 0.12, { t: IR, ch: 0.02 }); }
         // ---------- навес с дровами сзади
         const RZ = C - H, RE = -6.45;
-        face('slate', [[X0 + 0.1, 4.45, RZ - 0.02], [0.9, 4.45, RZ - 0.02], [0.9, 3.4, RE], [X0 + 0.1, 3.4, RE]], [-3, 0, RZ]); face('fbeam', [[X0 + 0.1, 4.3, RZ - 0.02], [0.9, 4.3, RZ - 0.02], [0.9, 3.25, RE], [X0 + 0.1, 3.25, RE]], [-3, 20, RZ], { t: 0.5, uv: 1.36 });
+        face('slate', [[X0 + 0.1, 4.45, RZ - 0.02], [0.9, 4.45, RZ - 0.02], [0.9, 3.4, RE], [X0 + 0.1, 3.4, RE]], [-3, 0, RZ]); face('mbeam', [[X0 + 0.1, 4.3, RZ - 0.02], [0.9, 4.3, RZ - 0.02], [0.9, 3.25, RE], [X0 + 0.1, 3.25, RE]], [-3, 20, RZ], { t: 0.5, uv: 1.36 });
         wood([X0 + 0.05, 3.32, RE], [0.95, 3.32, RE], 0.18, 0.24, 1.08); for (const x of [X0 + 0.12, 0.88]) wood([x, 4.38, RZ], [x, 3.32, RE], 0.16, 0.24, 1.05);
         for (const x of [X0 + 0.3, -3.4, 0.7]) { wood([x, 0.2, RE + 0.18], [x, 3.25, RE + 0.18], 0.22, 0.22, 1.08); frus('mplinth', x, RE + 0.18, -0.3, 0.66, 0.5, 0.5, 0.4, 0.4, { uv: 0.303, t: 1.9 }); }
-        for (let r = 0; r < 4; r++) for (let i = 0; i < 9 - r; i++) { const x = -7.0 + r * 0.17 + i * 0.34; bar('fbeam', [x, 0.17 + r * 0.29, RZ - 0.3], [x, 0.17 + r * 0.29, RZ - 1.35 - ((i * 7 + r * 3) % 5) * 0.03], 0.32, 0.32, { ch: 0.1, uv: 1.36, t: 0.82, jit: 0.3 }); }
+        for (let r = 0; r < 4; r++) for (let i = 0; i < 9 - r; i++) { const x = -7.0 + r * 0.17 + i * 0.34; bar('mbeam', [x, 0.17 + r * 0.29, RZ - 0.3], [x, 0.17 + r * 0.29, RZ - 1.35 - ((i * 7 + r * 3) % 5) * 0.03], 0.32, 0.32, { ch: 0.1, uv: 1.36, t: 0.82, jit: 0.3 }); }
         const R = (x0, x1, z0, z1) => ({ x0, x1, z0, z1 });
         return { rects: [R(-7.9, 1.3, -4.75, 2.9), R(-7.7, 0.9, -6.45, -4.6), R(-7.95, -3.7, 2.8, 5.1), R(-3.85, -0.8, 2.8, 7.0), R(-0.9, 0.3, 2.8, 4.0), R(1.2, 8.1, -4.75, 4.15)], platform: null, w: 17, d: 13, h: 11, fires: [{ x: GX, y: 1.62, z: GZ + 0.05, size: 0.95, glow: 0.36 }] };
     }
@@ -3194,7 +3193,7 @@
     const _v2 = new THREE.Vector2();
 
     const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, beachStair: buildBeachStair, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, fortGate: buildFortGate, fortTower: buildFortTower, barracks: buildBarracks, stable: buildStable, forge: buildForge, marketStall: buildMarketStall, fountain: buildFountain, buildTempleGate };
-    const CAMERA_BLOCK = { stable: ['mstone', 'mplinth', 'plaster', 'slate', 'fbeam'], forge: ['mstone', 'mplinth', 'plaster', 'slate', 'fbeam'], fortGate: ['fstone', 'mstone', 'fbeam', 'slate'], fortTower: ['fstone', 'mstone', 'fbeam', 'slate'], barracks: ['mstone', 'mplinth', 'fbeam', 'slate'], seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'], marketStall: [], fountain: [], beachStair: [] };
+    const CAMERA_BLOCK = { stable: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], forge: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], fortGate: ['fstone', 'mstone', 'mbeam', 'slate'], fortTower: ['fstone', 'mstone', 'mbeam', 'slate'], barracks: ['mstone', 'mplinth', 'mbeam', 'slate'], seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'], marketStall: [], fountain: [], beachStair: [] };
 
     // ------------------------------------------------------------------ менеджер локации
     class AveloraTown {

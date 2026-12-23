@@ -7289,116 +7289,17 @@ window.GAME_CONTENT = {
    ],
    "modelKey": "props/archery_target"
   },
-  "azure_starwatch_tower": {
-   "id": "azure_starwatch_tower",
-   "name": "Дозорная башня со шпилем",
-   "obstacle": 0,
-   "cameraBlock": true,
-   "obstacleShapes": [
-    {
-     "type": "polygon",
-     "padding": 0.02,
-     "points": [
-      [
-       -0.24,
-       -0.24
-      ],
-      [
-       0.24,
-       -0.24
-      ],
-      [
-       0.24,
-       0.24
-      ],
-      [
-       -0.24,
-       0.24
-      ]
-     ]
-    }
-   ],
-   "modelKey": "props/azure_starwatch_tower"
-  },
   "azure_voyager": {
    "id": "azure_voyager",
    "name": "Парусник «Лазурный странник»",
    "obstacle": 0,
    "modelKey": "props/azure_voyager"
   },
-  "barracks": {
-   "id": "barracks",
-   "name": "Казарма «Синее знамя»",
-   "obstacle": 0,
-   "obstacleShapes": [
-    {
-     "type": "box",
-     "cx": -5.0,
-     "cz": 0.0,
-     "hx": 3.5,
-     "hz": 4.7,
-     "r": 0.4,
-     "step": 0.5,
-     "exact": true
-    },
-    {
-     "type": "box",
-     "cx": 5.0,
-     "cz": 0.0,
-     "hx": 3.5,
-     "hz": 4.7,
-     "r": 0.4,
-     "step": 0.5,
-     "exact": true
-    }
-   ],
-   "cameraBlock": true,
-   "modelKey": "props/barracks"
-  },
   "beach_stones": {
    "id": "beach_stones",
    "name": "Камни пляжа (набор из 47 штук; россыпь — location.scatter, environment.js)",
    "obstacle": 0,
    "modelKey": "props/beach_stones"
-  },
-  "blue_horseshoe_stable": {
-   "id": "blue_horseshoe_stable",
-   "name": "Конюшня «Синяя подкова»",
-   "obstacle": 0,
-   "obstacleShapes": [
-    {
-     "type": "box",
-     "cx": -6.0,
-     "cz": -0.2,
-     "hx": 3.0,
-     "hz": 4.9,
-     "r": 0.4,
-     "step": 0.5,
-     "exact": true
-    },
-    {
-     "type": "box",
-     "cx": 3.0,
-     "cz": -1.8,
-     "hx": 6.0,
-     "hz": 3.6,
-     "r": 0.4,
-     "step": 0.5,
-     "exact": true
-    },
-    {
-     "type": "box",
-     "cx": 0.25,
-     "cz": 2.45,
-     "hx": 3.25,
-     "hz": 1.0,
-     "r": 0.4,
-     "step": 0.5,
-     "exact": true
-    }
-   ],
-   "cameraBlock": true,
-   "modelKey": "props/blue_horseshoe_stable"
   },
   "bone_pile": {
    "id": "bone_pile",
@@ -10762,45 +10663,6 @@ window.GAME_CONTENT = {
    ],
    "modelKey": "props/ember_citadel"
   },
-  "ember_forge": {
-   "id": "ember_forge",
-   "name": "Кузница «Синее пламя»",
-   "obstacle": 0,
-   "obstacleShapes": [
-    {
-     "type": "box",
-     "cx": -3.5,
-     "cz": -0.55,
-     "hx": 5.0,
-     "hz": 6.05,
-     "r": 0.4,
-     "step": 0.5,
-     "exact": true
-    },
-    {
-     "type": "box",
-     "cx": -1.5,
-     "cz": 6.9,
-     "hx": 2.0,
-     "hz": 0.45,
-     "r": 0.4,
-     "step": 0.5,
-     "exact": true
-    },
-    {
-     "type": "box",
-     "cx": 4.95,
-     "cz": -1.25,
-     "hx": 3.45,
-     "hz": 6.15,
-     "r": 0.4,
-     "step": 0.5,
-     "exact": true
-    }
-   ],
-   "cameraBlock": true,
-   "modelKey": "props/ember_forge"
-  },
   "fallen_log": {
    "id": "fallen_log",
    "name": "Поваленное дерево",
@@ -12227,79 +12089,6 @@ window.GAME_CONTENT = {
     }
    ],
    "modelKey": "props/stable_trough"
-  },
-  "starlit_castle_gate": {
-   "id": "starlit_castle_gate",
-   "name": "Южные городские ворота",
-   "obstacle": 0,
-   "cameraBlock": true,
-   "obstacleShapes": [
-    {
-     "type": "polygon",
-     "padding": 0.04,
-     "points": [
-      [
-       -0.92,
-       -0.274
-      ],
-      [
-       -0.47,
-       -0.277
-      ],
-      [
-       -0.336,
-       -0.128
-      ],
-      [
-       -0.336,
-       0.12
-      ],
-      [
-       -0.455,
-       0.274
-      ],
-      [
-       -0.92,
-       0.274
-      ]
-     ]
-    },
-    {
-     "type": "polygon",
-     "padding": 0.04,
-     "points": [
-      [
-       0.467,
-       -0.277
-      ],
-      [
-       0.907,
-       -0.277
-      ],
-      [
-       0.916,
-       0.26
-      ],
-      [
-       0.909,
-       0.274
-      ],
-      [
-       0.465,
-       0.274
-      ],
-      [
-       0.335,
-       0.127
-      ],
-      [
-       0.332,
-       -0.129
-      ]
-     ]
-    }
-   ],
-   "modelKey": "props/starlit_castle_gate"
   },
   "stone_cottage": {
    "id": "stone_cottage",
