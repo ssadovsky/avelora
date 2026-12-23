@@ -2623,11 +2623,11 @@ window.LOCATIONS = {
                 { type: 'stone', width: 14.0, thin: true, points: [[-35.0, -11.0], [15.0, -11.0]] },
                 { type: 'stone', width: 14.0, thin: true, points: [[-35.0, -17.5], [15.0, -17.5]] },
                 { type: 'stone', width: 14.0, thin: true, points: [[-35.0, -24.0], [15.0, -24.0]] },
-                { type: 'stone', width: 14.0, thin: true, points: [[-35.0, 7.5], [22.0, 7.5]] },
-                { type: 'stone', width: 14.0, thin: true, points: [[-35.0, 14.5], [22.0, 14.5]] },
-                { type: 'stone', width: 14.0, thin: true, points: [[-35.0, 21.5], [22.0, 21.5]] },
-                { type: 'stone', width: 14.0, thin: true, points: [[-35.0, 28.5], [22.0, 28.5]] },
-                { type: 'stone', width: 14.0, thin: true, points: [[-35.0, 35.5], [22.0, 35.5]] },
+                { type: 'stone', width: 14.0, thin: true, points: [[-35.0, 7.5], [45.5, 7.5]] },   // 2026-12-24: пять полос z 7.5…35.5 продлены с x 22 до 45.5 — площадь замощена до кузницы и лавки травницы (на месте убранного Meshy-коттеджа)
+                { type: 'stone', width: 14.0, thin: true, points: [[-35.0, 14.5], [45.5, 14.5]] },
+                { type: 'stone', width: 14.0, thin: true, points: [[-35.0, 21.5], [45.5, 21.5]] },
+                { type: 'stone', width: 14.0, thin: true, points: [[-35.0, 28.5], [45.5, 28.5]] },
+                { type: 'stone', width: 14.0, thin: true, points: [[-35.0, 35.5], [45.5, 35.5]] },
                 { type: 'stone', width: 14.0, thin: true, points: [[-35.0, 42.5], [22.0, 42.5]] },
                 { type: 'stone', width: 14.0, thin: true, points: [[-35.0, 46.5], [22.0, 46.5]] },
                 // 2026-12-03 вдоль всей городской стены изнутри — без обочины: оси в 3.5 м от стены, сплошной камень доходит до линии стены (+0.35),
@@ -2725,6 +2725,7 @@ window.LOCATIONS = {
                 { id: 'rl_stable', type: 'stable', x: 68.13, z: 16.96, r: -Math.PI / 2, prep: false },
                 { id: 'rl_forge', type: 'forge', x: 43.62, z: 34.42, r: Math.PI / 2, prep: false },
                 { id: 'rl_apothecary', type: 'apothecary', x: 44.08, z: 15.0, r: Math.PI / 2, prep: false },   // лавка травницы «Лунный лист» (2026-12-24, вместо Meshy moonleaf_apothecary)
+                { id: 'rl_tailor', type: 'tailor', x: 45.98, z: -12.31, r: Math.PI / 2, prep: false },   // лавка швеи «Лунная нить» (2026-12-24, вместо Meshy moonlit_tailor)
                 // Городская стена (town.js castleWall): 8 модулей по 5 м = 40 м, тонкая плоская; концы заходят в тело башен.
                 // Идёт строго на запад (z=50) от западной башни ворот (x≈51.7) до дозорной башни (x=10.8).
                 { id: 'rl_wall_gate_to_tower', type: 'castleWall', x: 51.3, z: 50.0, r: -Math.PI / 2, sections: 8 },
@@ -2993,7 +2994,7 @@ window.LOCATIONS = {
             { id: 'rl.stable_7', prop: 'cargo1_crate_a', x: 65.28, z: 13.66, r: -1.45, s: 1.0, yFrom: [71.0, 0.0], dy: 0.00, noObstacle: true },
             // каменный коттедж (Meshy Moonlit Hearth Cottage 1029103728, S=6.65, 90k тр.): с 2026-12-02 стоит у городской стены (на юге, z 50), повёрнут на 90° (было r π, дверь на север, напротив таверны):
             // дверь на запад (r −π/2); передняя сторона основания (фундамент, ступени выступают ещё на ≈0.9 м) на x = 25, край основания у стены на z = 43 (основание z 30.9…43.0, x 25…32.3)
-            { id: 'runeLands.stone_cottage', prop: 'stone_cottage', x: 28.4, z: 36.94, r: -Math.PI / 2, dy: -0.05 },
+            // 2026-12-24: каменный Meshy-коттедж (stone_cottage, был 28.4; 36.94) убран по просьбе пользователя, место замощено
             // «Лесная странница» (NPC, content/npcs/forest_wanderer, модель существа forest_dancer): у стойл конюшни, лицом на запад к дороге; торговец ездовыми животными, учит верховой езде (пока волк)
             { id: 'runeLands.forest_wanderer', prop: 'npc_forest_wanderer', x: 64.5, z: 22.0, r: -Math.PI / 2 },
             // кузнец Бранд (NPC, content/npcs/rune_smith, модель кузнеца опушки): у крыльца кузницы, лицом на восток к поперечной дороге; скупает всё, ничего не продаёт
@@ -3005,7 +3006,7 @@ window.LOCATIONS = {
             // швея Ивелина (NPC, content/npcs/seamstress): в углу у крыльца лавки портного, лицом на восток к поперечной дороге; скупает всё, ничего не продаёт
             { id: 'runeLands.seamstress', prop: 'npc_seamstress', x: 50.0, z: -16.1, r: Math.PI / 2 },
             // лавка портного «Лунная нить» (Meshy Moonlit Tailor, S=6.65 — на 30% меньше остальных, манекен ~3 м, 90k тр.): СЗ угол перекрёстка, ЮВ угол основания (51; −6) — там манекен, тянется на север до z≈−18.6; фасад на восток, к поперечной дороге
-            { id: 'runeLands.moonlit_tailor', prop: 'moonlit_tailor', x: 45.98, z: -12.31, r: Math.PI / 2, dy: -0.05 },
+            // с 2026-12-24 лавка процедурная (town.buildings: rl_tailor, town.js tailor) на том же месте
             // лавка алхимика «Лунный лист» (Meshy Moonleaf Apothecary, S=9.5, 90k тр.): западная сторона поперечной дороги, СВ угол основания (51; 6), тянется на ЮЗ до (37.8; 24); вход на восток, к дороге
             // с 2026-12-24 лавка процедурная (town.buildings: rl_apothecary, town.js apothecary, живой огонь под котлом) на том же месте
             // кузница «Синее пламя» (Meshy Blue Ember Forge, S=9.5, 90k тр.): южнее лавки через 2 м, СВ угол основания (51; 26), до z≈43; дверь на восток, к дороге, труба (горн) на север

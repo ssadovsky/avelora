@@ -11193,84 +11193,6 @@ window.GAME_CONTENT = {
    ],
    "modelKey": "props/mammoth_skeleton"
   },
-  "moonleaf_apothecary": {
-   "id": "moonleaf_apothecary",
-   "name": "Лавка алхимика «Лунный лист»",
-   "obstacle": 0,
-   "obstacleShapes": [
-    {
-     "type": "box",
-     "cx": -3.5,
-     "cz": 0.05,
-     "hx": 5.5,
-     "hz": 6.15,
-     "r": 0.4,
-     "step": 0.5,
-     "exact": true
-    },
-    {
-     "type": "box",
-     "cx": 5.5,
-     "cz": -1.45,
-     "hx": 3.5,
-     "hz": 4.75,
-     "r": 0.4,
-     "step": 0.5,
-     "exact": true
-    }
-   ],
-   "cameraBlock": true,
-   "modelKey": "props/moonleaf_apothecary"
-  },
-  "moonlit_tailor": {
-   "id": "moonlit_tailor",
-   "name": "Лавка портного «Лунная нить»",
-   "obstacle": 0,
-   "obstacleShapes": [
-    {
-     "type": "box",
-     "cx": -1.57,
-     "cz": 0.24,
-     "hx": 4.72,
-     "hz": 4.17,
-     "r": 0.4,
-     "step": 0.5,
-     "exact": true
-    },
-    {
-     "type": "box",
-     "cx": 4.72,
-     "cz": -1.65,
-     "hx": 1.57,
-     "hz": 3.6,
-     "r": 0.4,
-     "step": 0.5,
-     "exact": true
-    },
-    {
-     "type": "box",
-     "cx": -2.97,
-     "cz": 4.62,
-     "hx": 3.32,
-     "hz": 0.21,
-     "r": 0.4,
-     "step": 0.5,
-     "exact": true
-    },
-    {
-     "type": "box",
-     "cx": 3.85,
-     "cz": 2.69,
-     "hx": 0.7,
-     "hz": 0.77,
-     "r": 0.4,
-     "step": 0.5,
-     "exact": true
-    }
-   ],
-   "cameraBlock": true,
-   "modelKey": "props/moonlit_tailor"
-  },
   "npc_academy_mage": {
    "id": "npc_academy_mage",
    "name": "Элисандра",
@@ -12089,35 +12011,6 @@ window.GAME_CONTENT = {
     }
    ],
    "modelKey": "props/stable_trough"
-  },
-  "stone_cottage": {
-   "id": "stone_cottage",
-   "name": "Каменный коттедж",
-   "obstacle": 0,
-   "obstacleShapes": [
-    {
-     "type": "box",
-     "cx": 0.0,
-     "cz": -0.2,
-     "hx": 6.0,
-     "hz": 3.55,
-     "r": 0.4,
-     "step": 0.5,
-     "exact": true
-    },
-    {
-     "type": "box",
-     "cx": 0.1,
-     "cz": 3.85,
-     "hx": 1.6,
-     "hz": 0.3,
-     "r": 0.4,
-     "step": 0.5,
-     "exact": true
-    }
-   ],
-   "cameraBlock": true,
-   "modelKey": "props/stone_cottage"
   },
   "stone_pass": {
    "id": "stone_pass",
