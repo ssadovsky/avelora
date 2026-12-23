@@ -2726,6 +2726,7 @@ window.LOCATIONS = {
                 { id: 'rl_forge', type: 'forge', x: 43.62, z: 34.42, r: Math.PI / 2, prep: false },
                 { id: 'rl_apothecary', type: 'apothecary', x: 44.08, z: 15.0, r: Math.PI / 2, prep: false },   // лавка травницы «Лунный лист» (2026-12-24, вместо Meshy moonleaf_apothecary)
                 { id: 'rl_tailor', type: 'tailor', x: 45.98, z: -12.31, r: Math.PI / 2, prep: false },   // лавка швеи «Лунная нить» (2026-12-24, вместо Meshy moonlit_tailor)
+                { id: 'rl_cellar_gate', type: 'cellarGate', x: 65.0, z: 0.0, r: -Math.PI / 2, prep: false },   // часовня над лестницей в старый подвал (2026-12-24, вместо Meshy rune_chapel); x/z/r = вход подвала cellars[0] (r здания = r подвала − π); габарит обязан оставаться в объёмах cellars[0].gate
                 // Городская стена (town.js castleWall): 8 модулей по 5 м = 40 м, тонкая плоская; концы заходят в тело башен.
                 // Идёт строго на запад (z=50) от западной башни ворот (x≈51.7) до дозорной башни (x=10.8).
                 { id: 'rl_wall_gate_to_tower', type: 'castleWall', x: 51.3, z: 50.0, r: -Math.PI / 2, sections: 8 },
@@ -2972,7 +2973,7 @@ window.LOCATIONS = {
             // башня (115; 50) с 2026-12-23 процедурная (town.buildings: rl_tower_se, town.js fortTower)
             // 2026-12-03: северо-восточная башня (115; −39) — конец восточной стены (стена и дорога идут к ней изнутри города)
             // «Рунные врата»: Meshy-часовня над входом в старый подвал (cellars[0], x65 z16); дверь на запад, неф — над траншеей, колокольня в глубине
-            { id: 'runeLands.rune_chapel', prop: 'rune_chapel', x: 65.0, z: 0.0, r: -Math.PI / 2, dy: -0.08, over: 'oldCellar' },
+            // с 2026-12-24 процедурная (town.buildings: rl_cellar_gate, town.js cellarGate) на том же месте
             // «Старинный дом с синими крышами» (Meshy Moonlit Hearth Cottage, S=9.5, 90k тр.): фасадом на запад к поперечной дороге (ось x=57.1),
             // основание пристройки (самое выдвинутое) на x=63.1 — на 2 м над дорогой, как у других домов; южный край z=−8, тянется на север до z≈−26
             // Академия магии (Meshy Sapphire Manor, S=9.5, 200k тр., текстура цвета 4096): северная сторона главной улицы за часовней, на месте Meshy-дома; фасад на запад, к поперечной дороге;

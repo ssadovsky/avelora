@@ -3172,6 +3172,88 @@
         return { rects: [R(-4.65, 3.0, -3.35, 2.75), R(-5.4, -4.5, -1.95, 0.35), R(2.9, 5.9, -3.35, 2.75), R(-5.75, -1.15, 2.4, 4.75), R(-1.25, 1.05, 2.7, 4.85), R(1.0, 2.8, 2.7, 3.4), R(-4.5, 2.9, DZ - 0.35, DZ + 0.35)], platform: null, w: 12.5, d: 11, h: 9.3 };
     }
 
+    // ------------------------------------------------------------------ часовня над лестницей в подвал (2026-12-24): замена Meshy rune_chapel
+    /**
+     * cellarGate: оболочка над траншеей подвала (cellar.js). Начало — верх лестницы, фасад +Z; вниз герой идёт в −Z.
+     * ПОДВАЛ НЕ ЗНАЕТ о здании, кроме объёмов cellars[].gate в world_data.js (камера): здание обязано оставаться внутри них.
+     *   свободно внутри: |x| ≤ 2.7, y ≤ 3.6, z от +1.4 до −9.4 (камера ходит до |x| 2.3, y 3.1, z −8.9); проём |x| ≤ 1.75, y ≤ 3.6 (высокий — через него смотрит камера, пока герой входит);
+     *   снаружи не дальше: |x| ≤ 4.1, z от +2.4 до −10.4, y ≤ 7.2; колокольня x −0.5…3.95, z −10.2…−5.3, y ≤ 13.3.
+     * Пола у здания нет: лестницу, стенки траншеи и перемычку туннеля строит cellar.js, пол у входа — мостовая.
+     */
+    function buildCellarGate(B, cfg) {
+        const K = craftKit(B), { face, frus, bar, wood, plate, flag, foot, hip, roof, frame, SC } = K;
+        const XI = 2.9, XO = 3.5, ZF = 2.0, ZI = 1.4, ZBI = -9.45, ZBO = -10.0, Y0 = -0.3, YT = 4.05, YR = 6.95, RUN = 3.95, YE = 3.95, DW = 1.8, DT = 3.74, DB = DT + 0.04, UV = { uv: 0.851, t: SC };
+        const wall = (x0, x1, y0, y1, z0, z1, o) => B.box('mstone', (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, Object.assign({}, UV, o || {}));
+        const LEN = ZF - ZBO, ZC = (ZF + ZBO) / 2;
+        // ---------- стены: боковые во всю длину, фасад с проёмом, задняя
+        for (const s of [-1, 1]) wall(s > 0 ? XI : -XO, s > 0 ? XO : -XI, Y0, YT, ZBO, ZF);
+        for (const s of [-1, 1]) wall(s > 0 ? DW : -XI, s > 0 ? XI : -DW, Y0, YT, ZI, ZF); wall(-DW, DW, DT, YT, ZI, ZF, { bottom: true });
+        wall(-XI, XI, Y0, YT, ZBO, ZBI);
+        // цоколь снаружи (внутрь не выступает)
+        const PH = 0.55, PO = 0.12, pl = (x0, x1, z0, z1) => B.box('mplinth', (x0 + x1) / 2, (PH + Y0) / 2, (z0 + z1) / 2, x1 - x0, PH - Y0, z1 - z0, { uv: 0.303, t: 1.7 });
+        for (const s of [-1, 1]) { pl(s > 0 ? XO - 0.05 : -XO - PO, s > 0 ? XO + PO : -XO + 0.05, ZBO - PO, ZF + PO); pl(s > 0 ? DW + 0.36 : -XO + 0.05, s > 0 ? XO - 0.05 : -DW - 0.36, ZF - 0.05, ZF + PO); }
+        pl(-XO + 0.05, XO - 0.05, ZBO - PO, ZBO + 0.05);
+        // ---------- крыша (конёк вдоль Z) и фронтоны из камня
+        B.frame({ x: 0, z: 0, yaw: Math.PI / 2 }, () => roof({ c: 0, x0: -ZF - 0.33, x1: -ZBO + 0.22, run: RUN, yE: YE, yR: YR, e0: true, e1: true }));
+        for (const [z, d] of [[ZF, -1], [ZBO, 1]]) for (const q of [0, 1]) face('mstone', [[-XO, YT, z + d * q * 0.5], [XO, YT, z + d * q * 0.5], [0, YR - 0.22, z + d * q * 0.5]], [0, YT + 0.5, z + d * (q ? -0.1 : 0.25)], UV);
+        // ---------- потолок внутри: доски и балки (низ балок 3.62 — выше предела камеры)
+        face('mbeam', [[-XI, 3.98, ZBI], [XI, 3.98, ZBI], [XI, 3.98, ZI], [-XI, 3.98, ZI]], [0, 9, -4], { t: 0.62, uv: 1.36 });
+        for (let i = 0; i < 7; i++) wood([-XI - 0.1, 3.8, 0.75 - i * 1.56], [XI + 0.1, 3.8, 0.75 - i * 1.56], 0.26, 0.32, 0.92);
+        for (const s of [-1, 1]) wood([s * (XI - 0.02), 3.52, ZBI + 0.02], [s * (XI - 0.02), 3.52, ZI - 0.02], 0.22, 0.24, 0.98);
+        // ---------- окна-витражи: одинаковые снаружи и внутри
+        const pane = (yaw, x, z, w, yb, h, out) => B.frame({ x, z, yaw }, () => {
+            B.sign('chGlass', 0, yb + h / 2, 0.045, w, h); const j = 0.15, p = out ? 0.15 : 0.1, o = { uv: 0.303, t: out ? 1.75 : 1.5 }, ys = yb + h - 0.62;
+            for (const s of [-1, 1]) B.box('mplinth', s * (w / 2 + j / 2), (yb + ys) / 2, p / 2, j, ys - yb, p, o);
+            B.box('mplinth', 0, yb - 0.08, p / 2 + 0.03, w + 0.5, 0.16, p + 0.06, Object.assign({ bottom: true }, o));
+            const dx = w / 2 + j / 2, dy = 0.7, L = Math.hypot(dx, dy) + 0.06, a = Math.atan2(dy, dx); for (const s of [-1, 1]) B.box('mplinth', s * dx / 2, ys + dy / 2, p / 2 + 0.025 + s * 0.01, L, j, p, Object.assign({ rz: -s * a, bottom: true }, o));
+            B.box('mplinth', 0, ys + dy - 0.03, p / 2 + 0.035, 0.18, 0.26, p + 0.05, Object.assign({ bottom: true }, o));
+        });
+        const WIN = [-0.55, -3.0, -5.45];
+        for (const z of WIN) for (const s of [-1, 1]) { pane(s * Math.PI / 2, s * XO, z, 0.82, 1.35, 1.95, true); pane(-s * Math.PI / 2, s * XI, z, 0.82, 1.35, 1.95, false); }
+        // ---------- каркас боков: стойки между окнами, обвязка под свесом
+        const side = [ZF - 0.09, 0.675, -1.775, -4.225, -6.675, ZBO + 0.09];
+        for (const s of [-1, 1]) B.frame({ x: 0, z: 0, yaw: s * Math.PI / 2 }, () => {
+            for (const z of side) wood([-s * z, PH - 0.02, XO + 0.03], [-s * z, YT - 0.1, XO + 0.03], 0.28, 0.2, 1.08);
+            wood([-s * (ZF + 0.02), YT - 0.14, XO + 0.05], [-s * (ZBO - 0.02), YT - 0.14, XO + 0.05], 0.2, 0.26, 1.12);
+            const a = side[4], b = side[5]; wood([-s * a, PH + 0.1, XO + 0.02], [-s * b, YT - 0.14, XO + 0.02], 0.18, 0.18, 1.0); wood([-s * b, PH + 0.1, XO + 0.033], [-s * a, YT - 0.14, XO + 0.033], 0.18, 0.18, 1.0);
+        });
+        // ---------- фасад: деревянный портал, затяжка, фронтон
+        for (const s of [-1, 1]) {
+            wood([s * (DW + 0.16), 0.38, ZF - 0.02], [s * (DW + 0.16), DB, ZF - 0.02], 0.34, 0.36, 1.1); frus('mplinth', s * (DW + 0.18), ZF - 0.02, Y0, 0.4 - Y0, 0.5, 0.5, 0.42, 0.44, { uv: 0.303, t: 1.9 });
+            wood([s * (DW + 0.16), DB - 0.85, ZF - 0.02], [s * (DW - 0.66), DB, ZF - 0.02 + s * 0.006], 0.2, 0.2, 1.04);
+            wood([s * (XO - 0.1), PH - 0.02, ZF + 0.03], [s * (XO - 0.1), YT, ZF + 0.03], 0.28, 0.2, 1.08);
+            wood([s * (DW + 0.16), DB - 0.95, ZF + 0.012], [s * (XO - 0.12), YT, ZF + 0.012], 0.18, 0.18, 1.0);
+            plate(s * (DW + 0.16), DB, ZF + 0.16, 0.28); plate(s * (XO - 0.1), YT + 0.08, ZF + 0.17, 0.28);
+            wood([s * 2.3, YT + 0.08, ZF + 0.02 + s * 0.006], [0, YR - 0.62, ZF + 0.02 + s * 0.006], 0.2, 0.18, 1.0);
+        }
+        wood([-DW - 0.42, DB, ZF], [DW + 0.42, DB, ZF], 0.38, 0.32, 1.12);   // балка портала закрывает нижний край стены над проёмом
+        wood([-XO + 0.02, YT + 0.08, ZF + 0.05], [XO - 0.02, YT + 0.08, ZF + 0.05], 0.22, 0.3, 1.14);
+        wood([0, YT + 0.1, ZF + 0.035], [0, YR - 0.4, ZF + 0.035], 0.26, 0.2, 1.06);
+        flag(0, YR - 0.95, ZF + 0.24, 0.8, 1.6);
+        // изнутри над проёмом — перемычка
+        wood([-DW - 0.3, DT + 0.1, ZI - 0.02], [DW + 0.3, DT + 0.1, ZI - 0.02], 0.2, 0.24, 0.98); for (const s of [-1, 1]) wood([s * (DW + 0.15), -0.05, ZI - 0.02], [s * (DW + 0.15), DT, ZI - 0.02], 0.24, 0.16, 0.98);
+        // ---------- тыл: зеркальный каркас
+        B.frame({ x: 0, z: 0, yaw: Math.PI }, () => {
+            const zf = -ZBO; frame(zf, [-XO + 0.1, -1.2, 1.2, XO - 0.1], PH, YT, -XO + 0.02, XO - 0.02, [YT + 0.08], [[-XO + 0.1, PH + 0.1, -1.2, YT], [XO - 0.1, PH + 0.1, 1.2, YT]]);
+            wood([0, YT + 0.1, zf + 0.035], [0, YR - 0.4, zf + 0.035], 0.26, 0.2, 1.06); for (const s of [-1, 1]) wood([s * 2.3, YT + 0.08, zf + 0.02 + s * 0.006], [0, YR - 0.62, zf + 0.02 + s * 0.006], 0.2, 0.18, 1.0);
+        });
+        // ---------- колокольня: растёт из крыши (ниже потолка её нет), открытая звонница, шатёр
+        const TX = 1.9, TZ = -8.1, TH = 1.6, TB = 4.12, TY = 7.75, BY = 9.55;
+        wall(TX - TH, TX + TH, TB, TY, TZ - TH, TZ + TH);
+        for (const a of [-1, 1]) for (const b of [-1, 1]) wood([TX + a * (TH - 0.06), a > 0 ? 4.35 : 5.2, TZ + b * (TH - 0.06)], [TX + a * (TH - 0.06), BY, TZ + b * (TH - 0.06)], 0.32, 0.32, 1.08);
+        B.box('mplinth', TX, TY + 0.1, TZ, 2 * TH + 0.3, 0.2, 2 * TH + 0.3, { uv: 0.303, t: 1.8, bottom: true });
+        for (const s of [-1, 1]) {
+            wood([TX - TH - 0.04, TY - 0.22, TZ + s * (TH + 0.05)], [TX + TH + 0.04, TY - 0.22, TZ + s * (TH + 0.05)], 0.16, 0.22, 1.1); wood([TX + s * (TH + 0.045), TY - 0.23, TZ - TH - 0.04], [TX + s * (TH + 0.045), TY - 0.23, TZ + TH + 0.04], 0.16, 0.22, 1.1);
+            for (const y of [TY + 0.62]) { wood([TX - TH + 0.05, y, TZ + s * (TH - 0.06)], [TX + TH - 0.05, y, TZ + s * (TH - 0.06)], 0.12, 0.14, 1.0); wood([TX + s * (TH - 0.06), y, TZ - TH + 0.05], [TX + s * (TH - 0.06), y, TZ + TH - 0.05], 0.12, 0.14, 1.0); }
+            for (const q of [-1, 1]) { wood([TX + s * (TH - 0.06), BY - 0.62, TZ + q * (TH - 0.06)], [TX + s * (TH - 0.6), BY - 0.05, TZ + q * (TH - 0.06)], 0.14, 0.16, 1.0); wood([TX + s * (TH - 0.066), BY - 0.62, TZ + q * (TH - 0.06)], [TX + s * (TH - 0.066), BY - 0.05, TZ + q * (TH - 0.6)], 0.14, 0.16, 1.0); }
+            wood([TX - TH - 0.1, BY + 0.035, TZ + s * (TH - 0.06)], [TX + TH + 0.1, BY + 0.035, TZ + s * (TH - 0.06)], 0.29, 0.26, 1.12); wood([TX + s * (TH - 0.06), BY + 0.01, TZ - TH - 0.1], [TX + s * (TH - 0.06), BY + 0.01, TZ + TH + 0.1], 0.28, 0.24, 1.12);
+        }
+        hip(TX, TZ, TH + 0.36, TH + 0.36, BY + 0.16, 12.7, 0.04);
+        B.frame({ x: 0, z: 0, yaw: Math.PI / 2 }, () => flag(-TZ, 7.25, TX + TH + 0.2, 0.9, 2.3)); // знамя колокольни над улицей
+        const R = (x0, x1, z0, z1) => ({ x0, x1, z0, z1 });
+        return { rects: [R(3.05, XO + 0.1, ZBO - 0.1, ZF + 0.1), R(-XO - 0.1, -3.05, ZBO - 0.1, ZF + 0.1), R(DW + 0.05, XO, ZI + 0.05, ZF + 0.1), R(-XO, -DW - 0.05, ZI + 0.05, ZF + 0.1), R(-XO, XO, ZBO - 0.1, -9.6)], platform: null, w: 8, d: 12.5, h: 12.9 };
+    }
+
     // ------------------------------------------------------------------ вход в Храм Стихий (саванна): врата-пилоны с печатью
     // Фасад — локальный +Z. Два пилона с рунами четырёх стихий, архитрав с карнизом, между ними — светящаяся печать-портал.
     function buildTempleGate(B, cfg) {
@@ -3549,7 +3631,7 @@
     }
     const _v2 = new THREE.Vector2();
 
-    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, beachStair: buildBeachStair, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, fortGate: buildFortGate, fortTower: buildFortTower, barracks: buildBarracks, stable: buildStable, forge: buildForge, apothecary: buildApothecary, tailor: buildTailor, marketStall: buildMarketStall, fountain: buildFountain, buildTempleGate };
+    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, beachStair: buildBeachStair, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, fortGate: buildFortGate, fortTower: buildFortTower, barracks: buildBarracks, stable: buildStable, forge: buildForge, apothecary: buildApothecary, tailor: buildTailor, cellarGate: buildCellarGate, marketStall: buildMarketStall, fountain: buildFountain, buildTempleGate };
     const CAMERA_BLOCK = { tailor: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], apothecary: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], stable: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], forge: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], fortGate: ['fstone', 'mstone', 'mbeam', 'slate'], fortTower: ['fstone', 'mstone', 'mbeam', 'slate'], barracks: ['mstone', 'mplinth', 'mbeam', 'slate'], seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'], marketStall: [], fountain: [], beachStair: [] };
 
     // ------------------------------------------------------------------ менеджер локации
