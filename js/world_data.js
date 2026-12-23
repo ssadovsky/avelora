@@ -2724,6 +2724,7 @@ window.LOCATIONS = {
                 // Конюшня и кузница (2026-12-23, town.js stable / forge) вместо Meshy blue_horseshoe_stable и ember_forge: те же место и габарит, без цветов
                 { id: 'rl_stable', type: 'stable', x: 68.13, z: 16.96, r: -Math.PI / 2, prep: false },
                 { id: 'rl_forge', type: 'forge', x: 43.62, z: 34.42, r: Math.PI / 2, prep: false },
+                { id: 'rl_apothecary', type: 'apothecary', x: 44.08, z: 15.0, r: Math.PI / 2, prep: false },   // лавка травницы «Лунный лист» (2026-12-24, вместо Meshy moonleaf_apothecary)
                 // Городская стена (town.js castleWall): 8 модулей по 5 м = 40 м, тонкая плоская; концы заходят в тело башен.
                 // Идёт строго на запад (z=50) от западной башни ворот (x≈51.7) до дозорной башни (x=10.8).
                 { id: 'rl_wall_gate_to_tower', type: 'castleWall', x: 51.3, z: 50.0, r: -Math.PI / 2, sections: 8 },
@@ -3006,7 +3007,7 @@ window.LOCATIONS = {
             // лавка портного «Лунная нить» (Meshy Moonlit Tailor, S=6.65 — на 30% меньше остальных, манекен ~3 м, 90k тр.): СЗ угол перекрёстка, ЮВ угол основания (51; −6) — там манекен, тянется на север до z≈−18.6; фасад на восток, к поперечной дороге
             { id: 'runeLands.moonlit_tailor', prop: 'moonlit_tailor', x: 45.98, z: -12.31, r: Math.PI / 2, dy: -0.05 },
             // лавка алхимика «Лунный лист» (Meshy Moonleaf Apothecary, S=9.5, 90k тр.): западная сторона поперечной дороги, СВ угол основания (51; 6), тянется на ЮЗ до (37.8; 24); вход на восток, к дороге
-            { id: 'runeLands.moonleaf_apothecary', prop: 'moonleaf_apothecary', x: 44.08, z: 15.0, r: Math.PI / 2, dy: -0.05 },
+            // с 2026-12-24 лавка процедурная (town.buildings: rl_apothecary, town.js apothecary, живой огонь под котлом) на том же месте
             // кузница «Синее пламя» (Meshy Blue Ember Forge, S=9.5, 90k тр.): южнее лавки через 2 м, СВ угол основания (51; 26), до z≈43; дверь на восток, к дороге, труба (горн) на север
             // с 2026-12-23 кузница процедурная (town.buildings: rl_forge, town.js forge, живой огонь в горне) на том же месте
             { id: 'rl.forge_1', prop: 'cargo2_barrel_a', x: 45.67, z: 27.22, r: 2.17, s: 1.0, yFrom: [71.0, 0.0], dy: 0.30, noObstacle: true },

@@ -602,6 +602,10 @@
         M.cbeam = cb ? std(cb, null, { roughness: 0.85 }) : M.mbeam;    // атлас дубовых брусьев/досок нового загона (corral_beams.jpg)
         const spk = imgTex('stallPlanks', 0, true);
         M.splank = spk ? std(spk, null, { roughness: 0.88 }) : M.dplank;   // атлас 6 досок прилавков рынка (stall_planks.jpg, раскладка как deckPlanks)
+        const hb = imgTex('herbAtlas', 0, true);   // травы лавки травницы (herb_atlas.webp): карточки с вырезом, без теней
+        M.herb = hb ? new THREE.MeshStandardMaterial({ map: hb, alphaTest: 0.42, roughness: 0.95, metalness: 0, vertexColors: true }) : M.raw;
+        M.potion = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.16, metalness: 0, vertexColors: true });   // стекло бутылей и зелье
+        M.iron = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.35, vertexColors: true });    // чугунный котёл
         // Рынок (2026-12-03): полосатые тенты лотков (awn0..3) и их фестончатые подзоры (awv0..3), вода фонтана площади
         const AWN = [['#6c302a', '#cdc2a8'], ['#2f4566', '#cdc2a8'], ['#44583a', '#ccc2a8'], ['#86622c', '#d2c8ae']];
         AWN.forEach((cc, k) => {
@@ -2617,9 +2621,10 @@
             B.frame({ x: x * cs + (F.x || 0), z: -x * sn + (F.z || 0), yaw: yw + Math.PI / 2 }, () => roof({ c: 0, x0: -zF - 0.5, x1: -zB, run, yE, yR, e0: true, tails: false }));
         };
         /** Полосатый тент от стены (za, ya) до края (zb, yb) с подзором и стойками. */
-        const awning = (x0, x1, za, ya, zb, yb, posts, y0) => {
-            face('awn1', [[x0, ya, za], [x1, ya, za], [x1, yb, zb], [x0, yb, zb]], [(x0 + x1) / 2, ya - 5, za], { uv: 0.5 });
-            const b = B.buf('awv1'), N = B.N(0, 0, 1), id = [[x0, yb - 0.36, x0 / 4, 0], [x1, yb - 0.36, x1 / 4, 0], [x1, yb + 0.01, x1 / 4, 1], [x0, yb + 0.01, x0 / 4, 1]].map(p => { const P = B.T(p[0], p[1], zb + 0.01); return b.vert(P[0], P[1], P[2], N[0], N[1], N[2], p[2], p[3], 1, 1, 1); });
+        const awning = (x0, x1, za, ya, zb, yb, posts, y0, k) => {
+            k = k === undefined ? 1 : k;   // раскраска тента рынка (awn0..3)
+            face('awn' + k, [[x0, ya, za], [x1, ya, za], [x1, yb, zb], [x0, yb, zb]], [(x0 + x1) / 2, ya - 5, za], { uv: 0.5 });
+            const b = B.buf('awv' + k), N = B.N(0, 0, 1), id = [[x0, yb - 0.36, x0 / 4, 0], [x1, yb - 0.36, x1 / 4, 0], [x1, yb + 0.01, x1 / 4, 1], [x0, yb + 0.01, x0 / 4, 1]].map(p => { const P = B.T(p[0], p[1], zb + 0.01); return b.vert(P[0], P[1], P[2], N[0], N[1], N[2], p[2], p[3], 1, 1, 1); });
             b.i.push(id[0], id[1], id[2], id[0], id[2], id[3]);
             wood([x0, yb - 0.08, zb - 0.09], [x1, yb - 0.08, zb - 0.09], 0.13, 0.13, 1.05); wood([x0, ya - 0.1, za + 0.05], [x1, ya - 0.1, za + 0.05], 0.13, 0.13, 1.05);
             for (const x of [x0 + 0.06, x1 - 0.06]) wood([x, ya - 0.09, za], [x, yb - 0.09, zb - 0.02], 0.1, 0.1, 1.0);
@@ -2631,9 +2636,10 @@
             for (let i = 0; i < 3; i++) { plank((x0 + x1) / 2, 0.24 + i * (h - 0.24) / 3, z + d / 2 - 0.02, x1 - x0, (h - 0.24) / 3 - 0.02, 0.06, 0, i); plank((x0 + x1) / 2, h, z + (i - 1) * (d + 0.12) / 3, x1 - x0 + 0.16, 0.07, (d + 0.12) / 3 - 0.012, 0, i + 3); }
         };
         /** Щит вывески на грани +Z рамки (доска с рамой); both — картинка с двух сторон. */
+        const bsign = (mat, x, y, z, w, h) => mat === 'apSign' ? herbCard(B, 'sign', x, y - h / 2, z, w, h, 0, { one: true, n: [0, 0, 1] }) : B.sign(mat, x, y, z, w, h);   // вывеска лавки трав лежит в атласе herbAtlas
         const board = (mat, x, y, z, w, h, both) => {
             B.box('mbeam', x, y, z, w + 0.1, h + 0.1, 0.08, { bottom: true, uv: 1.36, t: 0.8 });
-            B.sign(mat, x, y, z + 0.055, w, h); if (both) { const F = B.fr || {}, yw = F.yaw || 0, P = [x * Math.cos(yw) + z * Math.sin(yw) + (F.x || 0), -x * Math.sin(yw) + z * Math.cos(yw) + (F.z || 0)]; B.frame({ x: P[0], z: P[1], yaw: yw + Math.PI }, () => B.sign(mat, 0, y, 0.055, w, h)); }
+            bsign(mat, x, y, z + 0.055, w, h); if (both) { const F = B.fr || {}, yw = F.yaw || 0, P = [x * Math.cos(yw) + z * Math.sin(yw) + (F.x || 0), -x * Math.sin(yw) + z * Math.cos(yw) + (F.z || 0)]; B.frame({ x: P[0], z: P[1], yaw: yw + Math.PI }, () => bsign(mat, 0, y, 0.055, w, h)); }
         };
         /** Вывеска на кронштейне: от точки (x, z) вперёд по +Z рамки. */
         const hang = (mat, x, y, z, L) => {
@@ -2813,6 +2819,194 @@
         for (let r = 0; r < 4; r++) for (let i = 0; i < 9 - r; i++) { const x = -7.0 + r * 0.17 + i * 0.34; bar('mbeam', [x, 0.17 + r * 0.29, RZ - 0.3], [x, 0.17 + r * 0.29, RZ - 1.35 - ((i * 7 + r * 3) % 5) * 0.03], 0.32, 0.32, { ch: 0.1, uv: 1.36, t: 0.82, jit: 0.3 }); }
         const R = (x0, x1, z0, z1) => ({ x0, x1, z0, z1 });
         return { rects: [R(-7.9, 1.3, -4.75, 2.9), R(-7.7, 0.9, -6.45, -4.6), R(-7.95, -3.7, 2.8, 5.1), R(-3.85, -0.8, 2.8, 7.0), R(-0.9, 0.3, 2.8, 4.0), R(1.2, 8.1, -4.75, 4.15)], platform: null, w: 17, d: 13, h: 11, fires: [{ x: GX, y: 1.62, z: GZ + 0.05, size: 0.95, glow: 0.36 }] };
+    }
+
+    // ------------------------------------------------------------------ лавка травницы «Лунный лист» (2026-12-24): замена Meshy moonleaf_apothecary
+    // Растения — атлас herbAtlas (temp_work/lib/town_tex/herb_atlas.webp, 1024²; сборка make_herb_atlas.py из моделей игры): карточки крест-накрест, как камыш.
+    const HERB = {   // клетки атласа: x, y, w, h в пикселях
+        dLav: [0, 0, 170, 256], dWhite: [170, 0, 170, 256], dGreen: [340, 0, 170, 256], dGold: [510, 0, 170, 256], dSage: [680, 0, 170, 256], dBlue: [850, 0, 170, 256],
+        lav: [0, 256, 256, 256], white: [256, 256, 256, 256], leafy: [512, 256, 256, 256], violet: [768, 256, 256, 256],
+        box: [0, 512, 512, 160], fern: [512, 512, 256, 160], heap: [768, 512, 256, 160], wicker: [0, 672, 320, 160], runner: [320, 672, 128, 160], cloth: [448, 672, 256, 160], clover: [704, 672, 160, 160],
+        vine: [0, 832, 768, 192], sign: [768, 832, 256, 192]
+    };
+    /** Карточка из атласа: основание (низ, середина) в (x, y, z), поворот yaw; o.top — y задаёт верх (висит), o.lean — наклон верха вперёд (м), o.flip, o.u0/u1 — доля ширины клетки, o.one — одна сторона, o.n — нормаль. */
+    function herbCard(B, cell, x, y, z, w, h, yaw, o) {
+        o = o || {};
+        const c = HERB[cell], b = B.buf('herb'), cs = Math.cos(yaw), sn = Math.sin(yaw), t = B.tint(o), e = 1.5, a0 = o.u0 || 0, a1 = o.u1 === undefined ? 1 : o.u1;
+        let U0 = (c[0] + e + (c[2] - 2 * e) * a0) / 1024, U1 = (c[0] + e + (c[2] - 2 * e) * a1) / 1024; if (o.flip) { const q = U0; U0 = U1; U1 = q; }
+        const V0 = 1 - (c[1] + c[3] - e) / 1024, V1 = 1 - (c[1] + e) / 1024, y0 = o.top ? y - h : y, L = o.lean || 0, n = o.n || [sn * 0.35, 0.9, cs * 0.35], N = B.N(n[0], n[1], n[2]);
+        const P = [[-w / 2, 0, U0, V0], [w / 2, 0, U1, V0], [w / 2, 1, U1, V1], [-w / 2, 1, U0, V1]];
+        for (const back of o.one ? [0] : [0, 1]) {   // обе стороны отдельными гранями с одной нормалью: изнанка листвы не чернеет
+            const id = P.map(p => { const l = L * p[1], W = B.T(x + p[0] * cs + l * sn, y0 + p[1] * h, z - p[0] * sn + l * cs); return b.vert(W[0], W[1], W[2], N[0], N[1], N[2], p[2], p[3], t[0], t[1], t[2]); });
+            if (back) b.i.push(id[0], id[2], id[1], id[0], id[3], id[2]); else b.i.push(id[0], id[1], id[2], id[0], id[2], id[3]);
+        }
+    }
+    /** apothecary: лавка травницы. Фасад +Z: крыльцо, слева прилавок под тентом, справа открытая мастерская с котлом (живой огонь), сзади грядка. */
+    function buildApothecary(B, cfg) {
+        const K = craftKit(B), { face, frus, bar, wood, plate, roof, frame, plank, swin, dormer, awning, counter, board, hang, base, chimney, SC, IR } = K;
+        const C = -0.4, H = 3.5, X0 = -6.9, X1 = 2.9, YB = 1.0, YT = 6.3, YM = 3.95, YR = 11.1, zf = C + H, PX = -0.6, rnd = () => B.rnd(), card = (...a) => herbCard(B, ...a);
+        const CLAY = [[0.36, 0.15, 0.075], [0.3, 0.17, 0.1], [0.24, 0.2, 0.17], [0.42, 0.2, 0.1]];
+        // ---------- мелочь: тело вращения, горшки, бутыли, корзины, бочки, пучки
+        const lathe = (mat, x, z, y0, pr, seg, o) => {
+            o = o || {}; const b = B.buf(mat), id = [], c = o.cell && HERB[o.cell], n = pr.length;
+            for (let k = 0; k < n; k++) {
+                const A = pr[Math.max(0, k - 1)], D = pr[Math.min(n - 1, k + 1)], dr = D[0] - A[0], dy = D[1] - A[1], l = Math.hypot(dr, dy) || 1, t = o.cols ? o.cols(k) : B.tint({ t: o.t === undefined ? 1 : o.t });
+                for (let i = 0; i <= seg; i++) {
+                    const a = i / seg * Math.PI * 2 + (o.a || 0), cs = Math.cos(a), sn = Math.sin(a), P = B.T(x + cs * pr[k][0], y0 + pr[k][1], z + sn * pr[k][0]), N = B.N(cs * dy / l, -dr / l, sn * dy / l);
+                    id.push(b.vert(P[0], P[1], P[2], N[0], N[1], N[2], c ? (c[0] + 2 + (c[2] - 4) * (i / seg)) / 1024 : 0, c ? 1 - (c[1] + c[3] - 2 - (c[3] - 4) * k / (n - 1)) / 1024 : 0, t[0], t[1], t[2]));
+                }
+            }
+            for (let k = 0; k < n - 1; k++) for (let i = 0; i < seg; i++) { const a = k * (seg + 1) + i, d = a + seg + 1; b.i.push(id[a], id[d], id[d + 1], id[a], id[d + 1], id[a + 1]); }
+        };
+        /** Куст: n скрещённых карточек. */
+        const plant = (cell, x, y, z, w, h, n) => { const a0 = rnd() * 3.1; n = n || 3; for (let i = 0; i < n; i++) card(cell, x, y, z, w, h, a0 + i * Math.PI / n, { flip: rnd() < 0.5, jit: 0.16 }); };
+        /** Глиняный горшок радиусом r с растением высотой h (w — ширина). */
+        const pot = (x, y, z, r, cell, w, h, n) => {
+            const ph = r * 1.5, t = CLAY[(rnd() * 4) | 0];
+            lathe('raw', x, z, y, [[0, 0], [r * 0.68, 0], [r * 0.95, ph * 0.72], [r * 0.9, ph * 0.8], [r * 1.1, ph * 0.84], [r * 1.1, ph], [r * 0.9, ph], [r * 0.86, ph * 0.86], [0, ph * 0.86]], 10, { cols: k => k > 7 ? [0.05, 0.032, 0.02] : t });
+            if (cell) plant(cell, x, y + ph * 0.8, z, w, h, n);
+        };
+        const GL = [[0.07, 0.3, 0.12], [0.2, 0.09, 0.42], [0.05, 0.18, 0.42], [0.4, 0.2, 0.03], [0.38, 0.05, 0.07], [0.12, 0.34, 0.32], [0.3, 0.34, 0.12]], EMP = [0.34, 0.42, 0.4];
+        const BP = [[[0, 0], [0.085, 0], [0.115, 0.06], [0.1, 0.13], [0.035, 0.18], [0.032, 0.25], [0.045, 0.262], [0, 0.262]], [[0, 0], [0.07, 0], [0.075, 0.17], [0.06, 0.2], [0.03, 0.23], [0.03, 0.29], [0.042, 0.3], [0, 0.3]], [[0, 0], [0.12, 0], [0.09, 0.1], [0.04, 0.18], [0.032, 0.21], [0.032, 0.26], [0.045, 0.27], [0, 0.27]]];
+        const bottle = (x, y, z, s, k) => {   // жидкость внизу, стекло горлышка, пробка
+            const q = k === undefined ? (rnd() * 7) | 0 : k, c = GL[q], p = BP[(rnd() * 3) | 0], pr = p.map(v => [v[0] * s, v[1] * s]);
+            lathe('potion', x, z, y, pr, 8, { cols: i => i < 4 ? c : EMP }); lathe('raw', x, z, y + pr[7][1] - 0.01, [[0.024 * s, 0], [0.028 * s, 0.045 * s], [0, 0.045 * s]], 6, { t: [0.3, 0.17, 0.08] });
+        };
+        const jar = (x, y, z, s) => { const t = CLAY[(rnd() * 4) | 0]; lathe('raw', x, z, y, [[0, 0], [0.09 * s, 0], [0.14 * s, 0.1 * s], [0.12 * s, 0.22 * s], [0.08 * s, 0.26 * s], [0.1 * s, 0.3 * s], [0.02 * s, 0.33 * s], [0, 0.33 * s]], 9, { cols: k => k > 4 ? [0.3, 0.24, 0.15] : t }); };
+        const basket = (x, y, z, r, cell) => { lathe('herb', x, z, y, [[r * 0.74, 0], [r * 1.0, r * 0.85]], 12, { cell: 'wicker' }); lathe('raw', x, z, y + r * 0.8, [[r * 1.0, 0], [r * 1.08, 0.03], [r * 1.0, 0.07], [r * 0.9, 0.03], [0, 0.03]], 12, { cols: k => k > 3 ? [0.06, 0.05, 0.02] : [0.4, 0.24, 0.1] }); plant(cell || 'heap', x, y + r * 0.78, z, r * 2.3, r * 1.25, 3); };
+        const barrel = (x, y, z, r, h) => {
+            const q = 14, f = t => r * (0.86 + 0.2 * Math.sin(Math.PI * t)), a0 = rnd();
+            for (let i = 0; i < q; i++) { const a = a0 + i / q * 6.2832, b2 = a0 + (i + 0.94) / q * 6.2832, g = 0.9 + rnd() * 0.3; for (let k = 0; k < 3; k++) { const t0 = k / 3, t1 = (k + 1) / 3, P = (an, t) => [x + Math.cos(an) * f(t), y + h * t, z + Math.sin(an) * f(t)]; face('raw', [P(a, t0), P(b2, t0), P(b2, t1), P(a, t1)], [x, y + h / 2, z], { t: [0.27 * g, 0.125 * g, 0.045 * g] }); } }
+            lathe('raw', x, z, y, [[r * 0.84, 0.01], [r * 1.02, h * 0.5], [r * 0.84, h - 0.03], [0, h - 0.03]], q, { t: [0.06, 0.03, 0.014] });
+            for (const t of [0.12, 0.34, 0.66, 0.88]) lathe('raw', x, z, y + h * t - 0.025, [[f(t) + 0.004, 0], [f(t) + 0.018, 0.004], [f(t) + 0.018, 0.046], [f(t) + 0.004, 0.05]], q, { t: IR });
+        };
+        const DR = ['dLav', 'dWhite', 'dGreen', 'dGold', 'dSage', 'dBlue'];
+        /** Верёвка с пучками вдоль X рамки (провисает на sag); k0 — с какого пучка начинать. */
+        const string = (x0, x1, y, z, n, h, k0) => {
+            const f = t => y - 0.1 * Math.sin(Math.PI * t), P = t => [x0 + (x1 - x0) * t, f(t), z];
+            for (let i = 0; i < 6; i++) bar('raw', P(i / 6), P((i + 1) / 6), 0.022, 0.022, { t: [0.42, 0.31, 0.17], ch: 0.005, caps: false });
+            for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, p = P(t), c = DR[(i * 5 + (k0 || 0)) % 6], q = h * (0.9 + rnd() * 0.22), a = rnd() * 0.7 - 0.35; for (const s of [0, 1]) card(c, p[0], p[1] + 0.03, z, q * 0.664, q, a + s * Math.PI / 2, { top: true, flip: rnd() < 0.5, jit: 0.14 }); }
+        };
+        /** Цветочный ящик под окном: верх ящика y, лицо стены z. */
+        const winBox = (x, y, z, w) => {
+            plank(x, y - 0.13, z + 0.32, w, 0.25, 0.05, 0, 1); for (const s of [-1, 1]) { plank(x + s * (w / 2 - 0.03), y - 0.13, z + 0.17, 0.05, 0.25, 0.28, 2, 3); wood([x + s * w * 0.32, y - 0.55, z + 0.02], [x + s * w * 0.32, y - 0.24, z + 0.26], 0.08, 0.09, 1.0); }
+            B.box('raw', x, y - 0.16, z + 0.17, w - 0.06, 0.2, 0.27, { t: [0.05, 0.032, 0.02], bottom: true });
+            const k = Math.min(1, w / 1.6), q = rnd() * (1 - k); card('box', x, y - 0.1, z + 0.26, w + 0.1, 0.44, 0, { u0: q, u1: q + k, lean: 0.12 }); card('box', x, y - 0.06, z + 0.12, w + 0.02, 0.46, 0, { u0: 1 - k, u1: 1, flip: true, lean: 0.03, t: 0.85 });
+        };
+        // ---------- дом
+        base(X0 - 0.12, X1 + 0.1, C - H - 0.12, C + H + 0.12, YB);
+        B.box('plaster', (X0 + X1) / 2, (YB - 0.05 + YT) / 2, C, X1 - X0, YT - YB + 0.05, 2 * H, {});
+        for (const x of [X0, X1]) face('plaster', [[x, YT, C - H], [x, YT, C + H], [x, YR - 0.2, C]], [(X0 + X1) / 2, 7, C]);
+        roof({ c: C, x0: X0 - 0.35, x1: X1 + 0.35, run: 4.1, yE: 5.95, yR: YR, e0: true, e1: true });
+        const TOP = YT - 0.12, A0 = X0 + 0.12, A1 = X1 - 0.12, P0 = PX - 1.75, P1 = PX + 1.75;
+        B.frame({ x: 0, z: C, yaw: 0 }, () => {
+            frame(H, [A0, P0, P1, A1], YB, YT, X0 - 0.05, X1 + 0.05, [TOP, YM], [[A0, YM, A0 + 0.85, TOP], [P0, YM, P0 - 0.85, TOP]]);
+            const wl = (A0 + P0) / 2, wr = (P1 + A1) / 2;
+            swin(wl, 5.12, H, 0.95, 0.95); winBox(wl, 4.62, H, 1.25); swin(wr, 5.12, H, 0.72, 0.95, false); winBox(wr, 4.62, H, 1.02);
+            swin(wl, 2.45, H, 0.95, 0.95);
+            dormer(PX, H + 0.3, 0.35, 1.25, 6.35, 8.0, 9.75, 7.38, 0.95, 1.0); winBox(PX, 6.84, H + 0.3, 1.5);
+        });
+        B.frame({ x: 0, z: C, yaw: Math.PI }, () => {   // тыл: пролёты зеркальны относительно середины дома (x = 2 в рамке)
+            const M = 2, a = -A1, b = -A0, q = 1.55;
+            frame(H, [a, M - q, M + q, b], YB, YT, -X1 - 0.05, -X0 + 0.05, [TOP, YM], [[a, YM, M - q, TOP], [b, YM, M + q, TOP]]);
+            swin(M, 5.1, H, 0.95, 0.95); swin((a + M - q) / 2, 2.55, H, 0.85, 0.95); swin((b + M + q) / 2, 2.55, H, 0.85, 0.95);
+        });
+        B.frame({ x: 0, z: C, yaw: -Math.PI / 2 }, () => {   // левый торец: труба по середине
+            frame(-X0, [-H + 0.12, H - 0.12], YB, YT, -H - 0.05, H + 0.05, [YT, YM], [[-H + 0.12, YM, -1.4, YT], [H - 0.12, YM, 1.4, YT], [-H + 0.12, YM, -1.4, YB + 0.1], [H - 0.12, YM, 1.4, YB + 0.1]]);
+        });
+        frus('mstone', X0 - 0.4, C, -0.4, 5.2, 1.5, 2.7, 1.4, 2.5, { uv: 0.851, t: SC }); frus('mstone', X0 - 0.4, C, 4.8, 1.2, 1.4, 2.5, 1.25, 1.5, { uv: 0.851, t: SC }); chimney(X0 - 0.4, C, 6.0, 12.4, 1.25, 1.5);
+        B.frame({ x: 0, z: C, yaw: Math.PI / 2 }, () => {   // правый фронтон
+            frame(X1, [0], YT, 10.5, -2.08, 2.08, [8.2], [[-1.7, 8.2, 0, 10.0], [1.7, 8.2, 0, 10.0]]); wood([-H - 0.05, YT, X1 + 0.065], [H + 0.05, YT, X1 + 0.065], 0.2, 0.26, 1.12);
+            for (const s of [-1, 1]) wood([s * 1.75, YT, X1 + 0.04], [s * 1.75, 8.2, X1 + 0.04], 0.2, 0.18, 1.0);
+        });
+        // ---------- крыльцо
+        const PZ = zf + 1.35;
+        base(PX - 1.5, PX + 1.5, zf, PZ, 0.97); B.box('mplinth', PX, 0.98, (zf + PZ) / 2, 3.1, 0.08, PZ - zf + 0.1, { uv: 0.303, t: 1.9, bottom: true });
+        for (let i = 0; i < 4; i++) B.box('mplinth', PX, (0.8 - i * 0.2 - 0.4) / 2, PZ + 0.05 + (i + 0.5) * 0.44, 2.5 + i * 0.02, 0.8 - i * 0.2 + 0.4, 0.46, { uv: 0.303, t: 1.75 + (i % 2) * 0.15 });
+        B.sign('mdoor', PX, 2.24, zf + 0.07, 1.45, 2.44);
+        for (const s of [-1, 1]) {
+            wood([PX + s * 0.85, 1.0, zf + 0.1], [PX + s * 0.85, 3.55, zf + 0.1], 0.24, 0.26); wood([PX + s * 1.36, 1.0, PZ - 0.2], [PX + s * 1.36, 3.75, PZ - 0.2], 0.24, 0.24, 1.1);
+            wood([PX + s * 1.36, 3.67, zf], [PX + s * 1.36, 3.67, PZ + 0.1], 0.2, 0.24, 1.08); wood([PX + s * 1.3, 2.95, PZ - 0.2], [PX + s * 0.65, 3.6, PZ - 0.2], 0.15, 0.17, 1.0);
+            for (const y of [1.4, 1.8]) wood([PX + s * 1.36, y, zf + 0.1], [PX + s * 1.36, y, PZ - 0.25], 0.09, 0.12, 1.0);
+        }
+        wood([PX - 1.02, 3.57, zf + 0.12], [PX + 1.02, 3.57, zf + 0.12], 0.28, 0.26, 1.12); wood([PX - 1.5, 3.67, PZ - 0.2], [PX + 1.5, 3.67, PZ - 0.2], 0.28, 0.26, 1.12);
+        B.frame({ x: PX, z: 0, yaw: Math.PI / 2 }, () => roof({ c: 0, x0: -PZ - 0.25, x1: -zf + 0.05, run: 1.85, yE: 3.6, yR: 5.1, e0: true, tails: false }));
+        face('plaster', [[PX - 1.45, 3.77, PZ - 0.2], [PX + 1.45, 3.77, PZ - 0.2], [PX, 4.9, PZ - 0.2]], [PX, 4.0, 0]); wood([PX, 3.75, PZ - 0.16], [PX, 4.75, PZ - 0.16], 0.18, 0.16);
+        // ---------- прилавок под тентом
+        const TX = (A0 + P0) / 2 - 0.02, TZ = 5.0;
+        awning(-6.85, -2.42, zf + 0.06, 3.76, 5.75, 3.0, [-6.65, -2.62], 0.5, 2);
+        counter(TX - 1.65, TX + 1.65, TZ, 0.8, 1.0);
+        card('runner', TX, 0.42, TZ + 0.52, 0.52, 0.64, 0, { one: true, n: [0, 0.2, 0.98] }); face('raw', [[TX - 0.26, 1.045, TZ - 0.1], [TX + 0.26, 1.045, TZ - 0.1], [TX + 0.26, 1.045, TZ + 0.52], [TX - 0.26, 1.045, TZ + 0.52]], [TX, 0, TZ], { t: [0.004, 0.078, 0.287] });
+        for (let i = 0; i < 12; i++) { const x = TX - 1.45 + i * 0.262; if (Math.abs(x - TX) > 0.24) bottle(x, 1.04, TZ - 0.2 + (i % 2) * 0.22, 0.95 + rnd() * 0.45); }
+        plant('heap', TX - 1.1, 1.03, TZ + 0.24, 0.62, 0.26, 2); plant('heap', TX + 0.95, 1.03, TZ + 0.26, 0.7, 0.28, 2); jar(TX + 1.45, 1.04, TZ + 0.2, 1.1); pot(TX, 1.045, TZ - 0.18, 0.12, 'clover', 0.42, 0.4, 2);
+        string(-6.55, -2.72, 2.86, 5.62, 8, 0.72, 0); string(-6.6, -2.5, 3.5, zf + 0.75, 7, 0.78, 3);
+        hang('apSign', -6.62, 5.62, zf, 1.9);
+        basket(-7.35, 0, 5.35, 0.42); basket(-7.3, 0, 4.35, 0.34, 'lav'); pot(TX + 0.4, 0, zf + 0.5, 0.22, 'fern', 0.9, 0.6); pot(TX - 1.3, 0, zf + 0.5, 0.24, 'leafy', 0.8, 0.85);
+        // ---------- у крыльца
+        barrel(1.72, 0, zf + 0.6, 0.36, 0.92); pot(1.72, 0.9, zf + 0.6, 0.24, 'white', 1.05, 1.0);
+        pot(1.3, 0, zf + 1.35, 0.22, 'lav', 0.85, 0.85); pot(2.1, 0, zf + 1.3, 0.2, 'fern', 0.85, 0.55); pot(2.45, 0, zf + 0.55, 0.21, 'violet', 0.7, 0.75);
+        pot(PX + 1.12, 1.02, zf + 0.45, 0.14, 'clover', 0.45, 0.45, 2); pot(PX - 1.12, 1.02, zf + 0.45, 0.14, 'lav', 0.45, 0.5, 2); barrel(-2.32, 0, PZ + 0.9, 0.26, 0.6); plant('violet', -2.32, 0.52, PZ + 0.9, 0.7, 0.68);
+        // ---------- мастерская: односкатный навес у правого торца
+        const S1 = 8.2, ZB = C - H + 0.05, ZF = 2.55, FY = 0.28, YH = 5.72, YL = 4.1, SX = S1 + 0.42, sl = (YH - YL) / (SX - X1), ry = x => YH - (x - X1) * sl, z0 = ZB - 0.3, z1 = ZF + 0.4;
+        B.box('mplinth', (X1 + S1 + 0.25) / 2, FY / 2 - 0.2, (ZB - 0.1 + ZF + 0.45) / 2, S1 + 0.25 - X1, FY + 0.4, ZF + 0.55 - ZB, { uv: 0.303, t: 1.45 });
+        B.box('mplinth', 4.5, -0.13, ZF + 0.75, 2.2, 0.54, 0.6, { uv: 0.303, t: 1.7 });
+        face('slate', [[X1, YH, z0], [X1, YH, z1], [SX, YL, z1], [SX, YL, z0]], [5, 0, 0]); face('mbeam', [[X1, YH - 0.17, z0], [X1, YH - 0.17, z1], [SX, YL - 0.17, z1], [SX, YL - 0.17, z0]], [5, 20, 0], { t: 0.5, uv: 1.36 });
+        wood([SX, YL - 0.08, z0 + 0.02], [SX, YL - 0.08, z1 - 0.02], 0.14, 0.22, 1.05); for (const z of [z0, z1]) wood([X1 + 0.05, YH - 0.08, z], [SX + 0.05, YL - 0.08 - 0.02, z], 0.2, 0.32, 1.1); wood([X1 + 0.1, YH + 0.04, z0 - 0.06], [X1 + 0.1, YH + 0.04, z1 + 0.06], 0.2, 0.18, 1.05);
+        const BY = 3.72, IX = X1 + 0.24;
+        for (const [x, z] of [[S1, ZF], [S1, (ZF + ZB) / 2], [S1, ZB], [IX, ZF], [IX, ZB]]) { wood([x, z === ZB ? 1.0 : FY, z], [x, BY, z], 0.32, 0.32, 1.1); if (z !== ZB) frus('mplinth', x, z, 0, FY + 0.38, 0.56, 0.56, 0.46, 0.46, { uv: 0.303, t: 1.9 }); }
+        wood([S1, BY, z0 + 0.1], [S1, BY, z1 - 0.1], 0.28, 0.3, 1.12);
+        for (const z of [ZF, (ZF + ZB) / 2, ZB]) {
+            wood([X1 + 0.02, BY + 0.02, z], [S1 + 0.02, BY + 0.02, z], 0.24, 0.28, 1.14); wood([IX, BY, z], [IX, ry(IX) - 0.2, z], 0.22, 0.2, 1.05); wood([5.6, BY, z], [5.6, ry(5.6) - 0.2, z], 0.18, 0.2, 1.05);
+            if (z !== ZB) { wood([S1, 2.85, z], [S1 - 0.85, BY, z], 0.17, 0.19, 1.02); if (z === ZF) wood([IX, 2.85, z], [IX + 0.85, BY, z], 0.17, 0.19, 1.02); }
+        }
+        for (const [z, a, b] of [[ZF, 2.85, ZF - 0.85], [ZB, 2.85, ZB + 0.85]]) wood([S1 + 0.004, a, z], [S1 + 0.004, BY, b], 0.17, 0.19, 1.02);
+        // задняя стенка: снаружи цоколь и каркас, внутри доски и полки с зельями
+        base(X1 + 0.02, S1 + 0.2, ZB - 0.2, ZB + 0.18, 1.12); B.box('plaster', (X1 + S1) / 2, 2.4, ZB, S1 - X1, 2.64, 0.18, {});
+        face('plaster', [[X1 + 0.05, BY, ZB - 0.02], [S1, BY, ZB - 0.02], [S1, ry(S1) - 0.16, ZB - 0.02], [X1 + 0.05, ry(X1) - 0.16, ZB - 0.02]], [5, 4, 0]); face('plaster', [[X1 + 0.05, BY, ZB + 0.02], [S1, BY, ZB + 0.02], [S1, ry(S1) - 0.16, ZB + 0.02], [X1 + 0.05, ry(X1) - 0.16, ZB + 0.02]], [5, 4, -20], { t: 0.8 });
+        const XM = (S1 + IX) / 2;
+        B.frame({ x: 0, z: 0, yaw: Math.PI }, () => frame(-ZB + 0.08, [-XM], 1.1, BY, -S1 - 0.12, -X1 - 0.12, [1.24], [[-S1, 1.24, -XM, BY], [-IX, 1.24, -XM, BY]]));
+        for (let i = 0; i < 8; i++) plank(IX + 0.47 + i * 0.584, 1.97, ZB + 0.12, 0.575, 3.36, 0.05, 1, i, { t: 0.7 });
+        for (let r = 0; r < 4; r++) {
+            const y = 1.2 + r * 0.58; plank(XM, y, ZB + 0.32, S1 - IX - 0.34, 0.06, 0.36, 0, r + 1, { t: 0.95 }); for (const x of [IX + 0.5, XM, S1 - 0.5]) wood([x, y - 0.24, ZB + 0.16], [x, y - 0.04, ZB + 0.4], 0.07, 0.08, 1.0);
+            for (let i = 0; i < 15; i++) { const x = IX + 0.42 + i * 0.295, q = (i * 7 + r * 5) % 11; if (q === 3) continue; if (q === 6 || q === 1) jar(x, y + 0.03, ZB + 0.32, 1.0 + rnd() * 0.25); else if (q === 9 && r < 3) pot(x, y + 0.03, ZB + 0.33, 0.09, ['fern', 'clover', 'leafy'][r], 0.34, 0.3, 2); else bottle(x, y + 0.03, ZB + 0.3 + rnd() * 0.08, 1.0 + rnd() * 0.4); }
+        }
+        // рабочий стол
+        const WX = 5.0, WZ = -0.75;
+        for (const s of [-1, 1]) { for (const q of [-1, 1]) wood([WX + s * 1.0, FY, WZ + q * 0.36], [WX + s * 1.0, FY + 0.86, WZ + q * 0.36], 0.15, 0.15, 1.0); wood([WX + s * 1.0, FY + 0.3, WZ - 0.36], [WX + s * 1.0, FY + 0.3, WZ + 0.36], 0.1, 0.12, 1.0); }
+        wood([WX - 1.0, FY + 0.3, WZ], [WX + 1.0, FY + 0.3, WZ], 0.12, 0.12, 1.0); for (let i = 0; i < 3; i++) plank(WX, FY + 0.9, WZ + (i - 1) * 0.33, 2.5, 0.08, 0.32, 0, i + 2, { t: 0.95 });
+        const TY = FY + 0.945;
+        for (const s of [-1, 1]) B.box('raw', WX - 0.1 + s * 0.16, TY + 0.035, WZ + 0.12, 0.32, 0.03, 0.42, { t: [0.62, 0.52, 0.34], rz: s * 0.1 }); B.box('raw', WX - 0.1, TY + 0.008, WZ + 0.12, 0.7, 0.02, 0.48, { t: [0.16, 0.05, 0.03] });   // раскрытая книга
+        for (const s of [-1, 1]) for (let i = 0; i < 6; i++) B.box('raw', WX - 0.1 + s * 0.16, TY + 0.054, WZ - 0.03 + i * 0.055, 0.22, 0.004, 0.012, { t: [0.16, 0.1, 0.06], rz: s * 0.1 });
+        lathe('raw', WX + 0.72, WZ + 0.12, TY, [[0, 0], [0.09, 0], [0.07, 0.04], [0.13, 0.12], [0.15, 0.2], [0.125, 0.2], [0.08, 0.1], [0, 0.09]], 12, { t: [0.4, 0.4, 0.38] }); bar('raw', [WX + 0.72, TY + 0.1, WZ + 0.12], [WX + 0.9, TY + 0.36, WZ + 0.02], 0.045, 0.045, { t: [0.46, 0.45, 0.42], ch: 0.012 });   // ступка с пестиком
+        bottle(WX - 0.75, TY, WZ + 0.2, 1.5, 0); bottle(WX - 0.98, TY, WZ - 0.05, 1.2, 1); bottle(WX - 0.55, TY, WZ - 0.25, 1.1, 5); plant('heap', WX + 0.25, TY - 0.01, WZ - 0.24, 0.75, 0.3, 2); jar(WX + 1.05, TY, WZ - 0.2, 1.1);
+        basket(WX - 0.4, FY, WZ - 0.05, 0.27); basket(WX + 0.45, FY, WZ + 0.05, 0.25, 'lav');
+        // очаг с котлом
+        const GX = 7.15, GZ = 1.35, GY = FY + 0.72;
+        frus('mstone', GX, GZ, 0, GY - 0.08, 1.62, 1.62, 1.5, 1.5, { uv: 0.851, t: SC }); B.box('mplinth', GX, GY - 0.03, GZ, 1.66, 0.14, 1.66, { uv: 0.303, t: 1.8, bottom: true });
+        for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832; frus('mplinth', GX + Math.cos(a) * 0.62, GZ + Math.sin(a) * 0.62, GY + 0.03, 0.15 + (i % 3) * 0.03, 0.26, 0.22, 0.2, 0.16, { uv: 0.303, t: 1.3 + (i % 2) * 0.3 }); }
+        for (let i = 0; i < 12; i++) { const a = i * 2.4, r = 0.1 + (i % 4) * 0.09, x = GX + Math.cos(a) * r, z = GZ + Math.sin(a) * r; bar(i % 3 ? 'raw' : 'flame', [x - 0.06, GY + 0.08, z], [x + 0.06, GY + 0.09, z + 0.03], 0.13, 0.1, { t: i % 3 ? [0.05, 0.02, 0.012] : [0.9, 0.24, 0.04], ch: 0.03 }); }
+        const KY = GY + 0.3, BLK = [0.05, 0.053, 0.06];
+        lathe('iron', GX, GZ, KY, [[0, 0], [0.24, 0.02], [0.46, 0.14], [0.56, 0.34], [0.54, 0.55], [0.45, 0.68], [0.5, 0.75], [0.53, 0.79], [0.47, 0.8], [0.42, 0.7], [0.42, 0.62]], 20, { t: BLK });
+        lathe('potion', GX, GZ, KY + 0.66, [[0.44, 0], [0.2, 0.012], [0, 0.015]], 20, { t: [0.1, 0.5, 0.12] }); for (let i = 0; i < 7; i++) { const a = i * 2.4, r = 0.06 + i * 0.045, q = 0.035 + (i % 3) * 0.018; lathe('potion', GX + Math.cos(a) * r, GZ + Math.sin(a) * r, KY + 0.665, [[q, 0], [q * 0.72, q * 0.7], [0, q]], 7, { t: [0.22, 0.72, 0.2] }); }
+        for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; bar('iron', [GX + Math.cos(a) * 0.4, KY + 0.12, GZ + Math.sin(a) * 0.4], [GX + Math.cos(a) * 0.5, GY + 0.04, GZ + Math.sin(a) * 0.5], 0.08, 0.08, { t: BLK, ch: 0.02 }); }
+        for (const s of [-1, 1]) { const x = GX + s * 0.56; bar('iron', [x, KY + 0.56, GZ - 0.12], [x + s * 0.1, KY + 0.62, GZ - 0.1], 0.04, 0.04, { t: BLK }); bar('iron', [x + s * 0.1, KY + 0.62, GZ - 0.12], [x + s * 0.1, KY + 0.62, GZ + 0.12], 0.04, 0.04, { t: BLK }); bar('iron', [x, KY + 0.56, GZ + 0.12], [x + s * 0.1, KY + 0.62, GZ + 0.1], 0.04, 0.04, { t: BLK }); }
+        wood([GX - 0.1, KY + 0.6, GZ + 0.05], [GX - 0.62, KY + 1.28, GZ - 0.3], 0.05, 0.05, 1.1, { ch: 0.014 });   // мешалка
+        // ограда справа, пучки, полотно, растения
+        for (let i = 0; i < 3; i++) wood([S1, FY + 0.32 + i * 0.36, ZB + 0.1], [S1, FY + 0.32 + i * 0.36, GZ - 0.75], 0.09, 0.14, 1.0); for (const z of [-2.2, 0.55]) wood([S1 + 0.004, FY, z], [S1 + 0.004, FY + 1.16, z], 0.18, 0.18, 1.02);
+        string(IX + 0.35, S1 - 0.35, 3.52, ZF, 8, 0.78, 1); B.frame({ x: S1, z: 0, yaw: Math.PI / 2 }, () => string(-0.35, 3.6, 3.5, 0, 7, 0.74, 4)); string(IX + 0.35, S1 - 0.35, 3.54, (ZF + ZB) / 2, 7, 0.7, 2);
+        B.frame({ x: S1 + 0.17, z: 0, yaw: Math.PI / 2 }, () => card('cloth', -1.35, BY - 0.02, 0, 1.7, 1.06, 0, { top: true, n: [0, 0.35, 0.93], lean: -0.03 }));
+        barrel(IX + 0.35, FY, ZF - 0.75, 0.3, 0.72); plant('leafy', IX + 0.35, FY + 0.64, ZF - 0.75, 0.95, 0.85); barrel(S1 - 0.55, FY, -2.9, 0.32, 0.8); pot(S1 - 0.55, FY + 0.78, -2.9, 0.19, 'fern', 0.75, 0.5);
+        pot(6.05, FY, ZF - 0.1, 0.2, 'white', 0.75, 0.75); pot(IX + 0.35, FY, -2.75, 0.26, 'violet', 0.85, 0.85);
+        // ---------- сзади: грядка с травами и вьюнок на стенке мастерской
+        const Q0 = -6.6, Q1 = 2.6, QZ = C - H - 0.75, QH = 0.42;
+        for (const s of [-1, 1]) for (const k of [0, 1]) plank((Q0 + Q1) / 2, 0.12 + k * 0.2, QZ + s * 0.52, Q1 - Q0, 0.19, 0.07, 0, k + (s > 0 ? 2 : 0)); for (const x of [Q0, Q1]) for (const k of [0, 1]) plank(x, 0.12 + k * 0.2, QZ, 0.07, 0.19, 1.04, 2, k + 1);
+        for (const x of [Q0, -3.53, -0.47, Q1]) for (const s of [-1, 1]) wood([x, -0.1, QZ + s * 0.54], [x, 0.5, QZ + s * 0.54], 0.13, 0.13, 1.0);
+        B.box('raw', (Q0 + Q1) / 2, QH / 2 - 0.12, QZ, Q1 - Q0 - 0.06, QH, 0.98, { t: [0.05, 0.032, 0.02] });
+        const BED = ['lav', 'lav', 'fern', 'white', 'violet', 'leafy', 'lav', 'white', 'fern', 'violet', 'leafy', 'lav'];
+        BED.forEach((c, i) => { const x = Q0 + 0.5 + i * (Q1 - Q0 - 1.0) / 11, f = c === 'fern'; plant(c, x, 0.28, QZ + (i % 2 ? 0.2 : -0.18), f ? 0.95 : 0.85, f ? 0.6 : 0.8 + rnd() * 0.12); });
+        B.frame({ x: XM, z: ZB - 0.24, yaw: Math.PI }, () => { card('vine', 0, BY - 0.05, 0.04, 5.2, 1.3, 0, { top: true, n: [0, 0.5, 0.86], lean: -0.02 }); });
+        const R = (x0, x1, z0, z1) => ({ x0, x1, z0, z1 });
+        return { rects: [R(-7.0, 3.0, -4.05, 3.25), R(-8.05, -6.9, -1.8, 1.0), R(-6.7, 2.7, -5.25, -4.0), R(2.9, 8.45, -4.1, 3.1), R(-7.75, -2.5, 3.1, 5.75), R(-2.6, 0.95, 3.1, 6.3), R(0.9, 2.7, 3.1, 4.75)], platform: null, w: 18, d: 12, h: 12.5, fires: [{ x: GX, y: GY + 0.06, z: GZ, size: 0.6, glow: 0.4 }] };
     }
 
     // ------------------------------------------------------------------ вход в Храм Стихий (саванна): врата-пилоны с печатью
@@ -3192,8 +3386,8 @@
     }
     const _v2 = new THREE.Vector2();
 
-    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, beachStair: buildBeachStair, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, fortGate: buildFortGate, fortTower: buildFortTower, barracks: buildBarracks, stable: buildStable, forge: buildForge, marketStall: buildMarketStall, fountain: buildFountain, buildTempleGate };
-    const CAMERA_BLOCK = { stable: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], forge: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], fortGate: ['fstone', 'mstone', 'mbeam', 'slate'], fortTower: ['fstone', 'mstone', 'mbeam', 'slate'], barracks: ['mstone', 'mplinth', 'mbeam', 'slate'], seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'], marketStall: [], fountain: [], beachStair: [] };
+    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, beachStair: buildBeachStair, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, fortGate: buildFortGate, fortTower: buildFortTower, barracks: buildBarracks, stable: buildStable, forge: buildForge, apothecary: buildApothecary, marketStall: buildMarketStall, fountain: buildFountain, buildTempleGate };
+    const CAMERA_BLOCK = { apothecary: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], stable: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], forge: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], fortGate: ['fstone', 'mstone', 'mbeam', 'slate'], fortTower: ['fstone', 'mstone', 'mbeam', 'slate'], barracks: ['mstone', 'mplinth', 'mbeam', 'slate'], seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'], marketStall: [], fountain: [], beachStair: [] };
 
     // ------------------------------------------------------------------ менеджер локации
     class AveloraTown {
@@ -3259,7 +3453,7 @@
                 const m = buf.mesh(this.shared.mats[name] || this.shared.mats[name.split('_')[0]]);
                 m.name = name; group.add(m); meshes.push(m);
                 if (name.startsWith('cloth')) m.receiveShadow = false;       // тонкая ткань: муар от теневой карты не нужен
-                if (name === 'flame' || name === 'rune') m.castShadow = false;
+                if (name === 'flame' || name === 'rune' || name === 'herb') m.castShadow = false;
                 if (name.startsWith('fw')) { m.castShadow = false; m.receiveShadow = false; m.renderOrder = name === 'fwfall' ? 4 : 3; }   // вода фонтана: прозрачная, без теней
                 this.stats.triangles += buf.tris();
             }
