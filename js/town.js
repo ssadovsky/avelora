@@ -512,7 +512,7 @@
 
     function sharedMaterials() {
         if (SHARED) { SHARED.refs++; return SHARED; }
-        const T = { stone: makeStoneTex(), marble: makeMarbleTex(), wood: makeWoodTex(), slate: makeSlateTex(), plaster: makePlasterTex(), deck: makeDeckTex(), sign: makeSignTex(), gatePanel: makeGatePanelTex(), gateSign: makeGateSignTex(), chGlass: makeChapelGlassTex(), chRose: makeChapelRoseTex(), chBanner: makeChapelBannerTex(), ofSign: makeOfficeSignTex(), fbanner: makeFortBannerTex(), flat: makeFortLatticeTex(false), flatw: makeFortLatticeTex(true) };
+        const T = { stone: makeStoneTex(), marble: makeMarbleTex(), wood: makeWoodTex(), slate: makeSlateTex(), plaster: makePlasterTex(), deck: makeDeckTex(), sign: makeSignTex(), gatePanel: makeGatePanelTex(), gateSign: makeGateSignTex(), chGlass: makeChapelGlassTex(), chRose: makeChapelRoseTex(), chBanner: makeChapelBannerTex(), ofSign: makeOfficeSignTex(), fbanner: makeFortBannerTex(), flat: makeFortLatticeTex(false), flatw: makeFortLatticeTex(true), stSign: makeCraftSignTex('shoe'), fgSign: makeCraftSignTex('anvil') };
         const std = (map, bump, o) => new THREE.MeshStandardMaterial(Object.assign({ map, bumpMap: bump || null, bumpScale: bump ? 2.2 : 0, roughness: 0.92, metalness: 0, vertexColors: true }, o || {}));
         SHARED = {
             refs: 1, tex: T,
@@ -540,6 +540,8 @@
                 chBanner: new THREE.MeshStandardMaterial({ map: T.chBanner.map, alphaTest: 0.5, roughness: 0.9, metalness: 0, vertexColors: true, side: THREE.DoubleSide }),
                 ofSign: new THREE.MeshStandardMaterial({ map: T.ofSign.map, roughness: 0.8, metalness: 0, vertexColors: true }),
                 fbanner: new THREE.MeshStandardMaterial({ map: T.fbanner.map, alphaTest: 0.5, roughness: 0.92, metalness: 0, vertexColors: true, side: THREE.DoubleSide }),
+                stSign: new THREE.MeshStandardMaterial({ map: T.stSign.map, roughness: 0.85, metalness: 0, vertexColors: true }),
+                fgSign: new THREE.MeshStandardMaterial({ map: T.fgSign.map, roughness: 0.85, metalness: 0, vertexColors: true }),
                 flat: new THREE.MeshStandardMaterial({ map: T.flat.map, roughness: 0.35, metalness: 0, vertexColors: true }),
                 flatw: new THREE.MeshStandardMaterial({ map: T.flatw.map, roughness: 0.4, metalness: 0, vertexColors: true, emissive: 0xffffff, emissiveMap: T.flatw.map, emissiveIntensity: 0.45 })
             }
@@ -2552,6 +2554,268 @@
         return { rects, platform: null, w: 17, d: 11, h: 12 };
     }
 
+    // ------------------------------------------------------------------ конюшня и кузница (2026-12-23): замена Meshy blue_horseshoe_stable / ember_forge
+    // Те же место, габарит и непроходимые зоны; без цветов. Каркас fbeam по штукатурке, черепица slate, вывески — canvas.
+    function makeCraftSignTex(kind) {   // вывеска 256×192: тёмная доска, кремовая рамка; 'shoe' — подкова, 'anvil' — молот и наковальня
+        const W = 256, H = 192, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), rnd = mulberry32(kind === 'shoe' ? 5 : 6), CR = '#e6d8b0';
+        g.fillStyle = '#5b3415'; g.fillRect(0, 0, W, H);
+        for (let y = 0; y < H; y += 2) { g.fillStyle = `rgba(${rnd() < 0.5 ? '20,8,0' : '190,120,60'},${(rnd() * 0.16).toFixed(3)})`; g.fillRect(0, y, W, 2); }
+        g.fillStyle = 'rgba(15,6,0,0.55)'; for (const y of [63, 127]) g.fillRect(0, y, W, 3);
+        g.strokeStyle = '#2c1707'; g.lineWidth = 14; g.strokeRect(7, 7, W - 14, H - 14); g.strokeStyle = CR; g.lineWidth = 4; g.strokeRect(18, 18, W - 36, H - 36);
+        if (kind === 'shoe') {
+            g.strokeStyle = CR; g.lineWidth = 21; g.lineCap = 'butt'; g.beginPath(); g.moveTo(99, 144); g.bezierCurveTo(62, 88, 86, 44, 128, 44); g.bezierCurveTo(170, 44, 194, 88, 157, 144); g.stroke();
+            g.fillStyle = CR; g.fillRect(84, 138, 30, 13); g.fillRect(142, 138, 30, 13);
+            g.fillStyle = '#4a2a10'; for (const [x, y] of [[90, 118], [82, 92], [92, 66], [166, 118], [174, 92], [164, 66]]) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
+        } else {
+            g.fillStyle = CR; g.beginPath(); g.moveTo(58, 96); g.quadraticCurveTo(84, 98, 98, 88); g.lineTo(190, 88); g.lineTo(190, 104); g.quadraticCurveTo(160, 108, 156, 126); g.lineTo(178, 144); g.lineTo(178, 152); g.lineTo(92, 152); g.lineTo(92, 144); g.lineTo(114, 126); g.quadraticCurveTo(108, 110, 86, 110); g.quadraticCurveTo(66, 108, 58, 96); g.fill();
+            g.save(); g.translate(136, 58); g.rotate(-0.42); g.fillRect(-6, -8, 78, 10); g.fillRect(-26, -20, 27, 34); g.restore();
+        }
+        return chapelTex(c);
+    }
+    /** Надстройка над fortKit для жилых построек: двускатная крыша, стена с каркасом, слуховое окно, навес, доски, вывеска. */
+    function craftKit(B) {
+        const K = fortKit(B), { face, frus, bar, wood, win } = K, SC = [0.8, 0.83, 0.9];
+        const IR = [0.11, 0.12, 0.135];
+        /** Крыша с коньком вдоль локальной X: ось z = c, скаты до c + run[1] (перед, +z) и c − run[0]; e0/e1 — фронтонные доски на торцах. */
+        const roof = (o) => {
+            const { c, x0, x1, yR } = o, run = [].concat(o.run, o.run), yE = [].concat(o.yE, o.yE), th = 0.18;
+            [-1, 1].forEach((s, i) => {
+                const z = c + s * run[i], y = yE[i], k = (yR - y) / run[i];
+                face('slate', [[x0, y, z], [x1, y, z], [x1, yR, c], [x0, yR, c]], [(x0 + x1) / 2, y - 3, c]);
+                face('fbeam', [[x0, y - th, z], [x1, y - th, z], [x1, yR - th, c], [x0, yR - th, c]], [(x0 + x1) / 2, yR + 9, c], { t: 0.5, uv: 1.36 });
+                wood([x0 + 0.02, y - 0.09, z], [x1 - 0.02, y - 0.09, z], 0.14, 0.22, 1.05);
+                if (o.tails !== false) { const n = Math.max(2, Math.round((x1 - x0) / 1.15)); for (let q = 1; q < n; q++) { const x = x0 + (x1 - x0) * q / n; wood([x, y - th - 0.1 + k * 0.6, z - s * 0.6], [x, y - th - 0.1 + k * 0.02, z - s * 0.02], 0.15, 0.17, 0.95); } }
+                for (const [on, x, d] of [[o.e0, x0, -1], [o.e1, x1, 1]]) if (on) wood([x + d * (0.02 + i * 0.013), y - 0.12, z + s * 0.06], [x + d * (0.02 + i * 0.013), yR - 0.02, c], 0.24, 0.38, 1.1);
+            });
+            wood([x0 - (o.e0 ? 0.16 : 0), yR + 0.05, c], [x1 + (o.e1 ? 0.16 : 0), yR + 0.05, c], 0.3, 0.2, 1.0);
+        };
+        /** Каркас на грани +Z рамки: стойки xs от y0 до y1, горизонтали ys, раскосы [[x0,y0,x1,y1]…] — концы ставить в узлы (ось стойки / ось горизонтали), тогда торцы спрятаны. */
+        const frame = (z, xs, y0, y1, xa, xb, ys, br) => {
+            for (const x of xs) wood([x, y0, z + 0.04], [x, y1, z + 0.04], 0.28, 0.2, 1.08);
+            for (const y of ys) wood([xa, y, z + 0.065], [xb, y, z + 0.065], 0.2, 0.26, 1.12);
+            (br || []).forEach((b, i) => wood([b[0], b[1], z + 0.02 + (i % 2) * 0.013], [b[2], b[3], z + 0.02 + (i % 2) * 0.013], 0.18, 0.2, 1.02));
+        };
+        /** Доска атласа прилавков: брус целиком из одной строки; ax — ось длины. */
+        const plank = (cx, cy, cz, sx, sy, sz, ax, row, o) => B.box('splank', cx, cy, cz, sx, sy, sz, Object.assign({ bottom: true, atlas: { ax, row: row % 6, beam: true, fu: row % 2 }, t: 0.86, jit: 0.14 }, o || {}));
+        /** Окно со ставнями. */
+        const swin = (x, y, z, w, h, sh) => {
+            win('flatw', x, y, z, w, h, 0.12);
+            wood([x, y - h / 2, z + 0.05], [x, y + h / 2, z + 0.05], 0.07, 0.07, 1.0);
+            if (sh !== false) for (const s of [-1, 1]) {
+                const a = x + s * (w / 2 + 0.12 + 0.2);
+                for (let i = 0; i < 2; i++) plank(a + (i - 0.5) * 0.19, y, z + 0.06, 0.18, h + 0.16, 0.06, 1, i * 2 + (s > 0 ? 1 : 0), { t: 0.95 });
+                for (const q of [-1, 1]) bar('raw', [a - 0.18, y + q * h * 0.3, z + 0.1], [a + 0.18, y + q * h * 0.3, z + 0.1], 0.03, 0.06, { t: IR, ch: 0.008 });
+            }
+        };
+        /** Слуховое окно на фасадном скате рамки: x — ось, zF — лицо, до zB вглубь (под скат), hw — полуширина стен. */
+        const dormer = (x, zF, zB, hw, yB, yE, yR, wy, ww, wh, fr) => {
+            const run = hw + 0.42, k = (yR - yE) / run, yT = yR - hw * k - 0.2;
+            B.box('plaster', x, (yB + yT) / 2, (zF + zB) / 2, 2 * hw, yT - yB, zF - zB, {});
+            face('plaster', [[x - hw, yT, zF], [x + hw, yT, zF], [x, yR - 0.2, zF]], [x, yT, zB]);
+            frame(zF, [x - hw + 0.12, x + hw - 0.12], yB, yT + 0.1, x - hw - 0.04, x + hw + 0.04, [yB + 0.12, yT + 0.04], [[x - 0.5, yT + 0.04, x, yR - 0.5], [x + 0.5, yT + 0.04, x, yR - 0.5]]);
+            swin(x, wy, zF, ww, wh, hw > 1.1);
+            const F = B.fr || {}, yw = F.yaw || 0, cs = Math.cos(yw), sn = Math.sin(yw);
+            B.frame({ x: x * cs + (F.x || 0), z: -x * sn + (F.z || 0), yaw: yw + Math.PI / 2 }, () => roof({ c: 0, x0: -zF - 0.5, x1: -zB, run, yE, yR, e0: true, tails: false }));
+        };
+        /** Полосатый тент от стены (za, ya) до края (zb, yb) с подзором и стойками. */
+        const awning = (x0, x1, za, ya, zb, yb, posts, y0) => {
+            face('awn1', [[x0, ya, za], [x1, ya, za], [x1, yb, zb], [x0, yb, zb]], [(x0 + x1) / 2, ya - 5, za], { uv: 0.5 });
+            const b = B.buf('awv1'), N = B.N(0, 0, 1), id = [[x0, yb - 0.36, x0 / 4, 0], [x1, yb - 0.36, x1 / 4, 0], [x1, yb + 0.01, x1 / 4, 1], [x0, yb + 0.01, x0 / 4, 1]].map(p => { const P = B.T(p[0], p[1], zb + 0.01); return b.vert(P[0], P[1], P[2], N[0], N[1], N[2], p[2], p[3], 1, 1, 1); });
+            b.i.push(id[0], id[1], id[2], id[0], id[2], id[3]);
+            wood([x0, yb - 0.08, zb - 0.09], [x1, yb - 0.08, zb - 0.09], 0.13, 0.13, 1.05); wood([x0, ya - 0.1, za + 0.05], [x1, ya - 0.1, za + 0.05], 0.13, 0.13, 1.05);
+            for (const x of [x0 + 0.06, x1 - 0.06]) wood([x, ya - 0.09, za], [x, yb - 0.09, zb - 0.02], 0.1, 0.1, 1.0);
+            for (const x of posts) { wood([x, y0, zb - 0.12], [x, yb - 0.14, zb - 0.12], 0.18, 0.18, 1.08); frus('mplinth', x, zb - 0.12, -0.3, y0 + 0.36, 0.46, 0.46, 0.36, 0.36, { uv: 0.303, t: 1.9 }); }
+        };
+        /** Прилавок/ограда из досок вдоль X на z. */
+        const counter = (x0, x1, z, d, h) => {
+            for (const x of [x0 + 0.1, x1 - 0.1]) for (const q of [-1, 1]) wood([x, 0, z + q * (d / 2 - 0.08)], [x, h - 0.05, z + q * (d / 2 - 0.08)], 0.14, 0.14, 1.0);
+            for (let i = 0; i < 3; i++) { plank((x0 + x1) / 2, 0.24 + i * (h - 0.24) / 3, z + d / 2 - 0.02, x1 - x0, (h - 0.24) / 3 - 0.02, 0.06, 0, i); plank((x0 + x1) / 2, h, z + (i - 1) * (d + 0.12) / 3, x1 - x0 + 0.16, 0.07, (d + 0.12) / 3 - 0.012, 0, i + 3); }
+        };
+        /** Щит вывески на грани +Z рамки (доска с рамой); both — картинка с двух сторон. */
+        const board = (mat, x, y, z, w, h, both) => {
+            B.box('fbeam', x, y, z, w + 0.1, h + 0.1, 0.08, { bottom: true, uv: 1.36, t: 0.8 });
+            B.sign(mat, x, y, z + 0.055, w, h); if (both) { const F = B.fr || {}, yw = F.yaw || 0, P = [x * Math.cos(yw) + z * Math.sin(yw) + (F.x || 0), -x * Math.sin(yw) + z * Math.cos(yw) + (F.z || 0)]; B.frame({ x: P[0], z: P[1], yaw: yw + Math.PI }, () => B.sign(mat, 0, y, 0.055, w, h)); }
+        };
+        /** Вывеска на кронштейне: от точки (x, z) вперёд по +Z рамки. */
+        const hang = (mat, x, y, z, L) => {
+            wood([x, y, z - 0.1], [x, y, z + L], 0.13, 0.15, 1.1); wood([x, y - 0.75, z], [x, y - 0.06, z + 0.62], 0.1, 0.11, 1.05);
+            const F = B.fr || {}, yw = F.yaw || 0, zc = z + L * 0.6, P = [x * Math.cos(yw) + zc * Math.sin(yw) + (F.x || 0), -x * Math.sin(yw) + zc * Math.cos(yw) + (F.z || 0)];
+            B.frame({ x: P[0], z: P[1], yaw: yw + Math.PI / 2 }, () => { board(mat, 0, y - 0.72, 0, 1.12, 0.84, true); for (const s of [-0.42, 0.42]) bar('raw', [s, y - 0.28, 0], [s, y - 0.05, 0], 0.035, 0.035, { t: IR, ch: 0.01 }); });
+        };
+        /** Каменный цоколь-коробка и труба. */
+        const base = (x0, x1, z0, z1, h) => B.box('mstone', (x0 + x1) / 2, (h - 0.4) / 2, (z0 + z1) / 2, x1 - x0, h + 0.4, z1 - z0, { uv: 0.851, t: SC });
+        const chimney = (x, z, y0, y1, w, d) => { frus('mstone', x, z, y0, y1 - y0 - 0.5, w, d, w * 0.94, d * 0.94, { uv: 0.851, t: SC, top: false }); frus('mplinth', x, z, y1 - 0.52, 0.2, w, d, w + 0.24, d + 0.24, { uv: 0.303, t: 1.8, top: false, bottom: true }); frus('mplinth', x, z, y1 - 0.32, 0.32, w + 0.24, d + 0.24, w + 0.18, d + 0.18, { uv: 0.303, t: 2.0 }); B.box('dark', x, y1 + 0.005, z, w * 0.6, 0.02, d * 0.6, { t: 0.15 }); };
+        return Object.assign({ roof, frame, plank, swin, dormer, awning, counter, board, hang, base, chimney, SC, IR }, K);
+    }
+
+    /** stable: конюшня «Синяя подкова». Фасад +Z: ворота, слуховые окна, слева лавка под тентом, справа открытый навес со стойлами. */
+    function buildStable(B, cfg) {
+        const K = craftKit(B), { face, frus, bar, wood, plate, flag, roof, frame, plank, swin, dormer, awning, counter, board, hang, base, chimney, SC, IR } = K;
+        const C = -0.8, H = 3.1, X0 = -6.0, X1 = 2.6, YT = 5.36, YR = 9.2;
+        // ---------- главный дом
+        base(X0 - 0.1, X1 + 0.1, C - H - 0.1, C + H + 0.1, 0.95);
+        B.box('plaster', (X0 + X1) / 2, (0.9 + YT) / 2, C, X1 - X0, YT - 0.9, 2 * H, {});
+        for (const x of [X0, X1]) face('plaster', [[x, YT, C - H], [x, YT, C + H], [x, YR - 0.2, C]], [(X0 + X1) / 2, 6, C]);
+        roof({ c: C, x0: X0 - 0.35, x1: X1 + 0.3, run: 3.6, yE: 5.0, yR: YR, e0: true, e1: true });
+        chimney(X0 + 0.1, C - 0.1, 5.5, 10.5, 1.2, 1.3);
+        for (const yaw of [0, Math.PI]) B.frame({ x: 0, z: C, yaw }, () => {
+            if (yaw === 0) {   // фасад: стойки симметрично воротам (центр −0.3)
+                frame(H, [X0 + 0.12, -2.35, 1.75, X1 - 0.12], 0.95, YT, X0 - 0.05, X1 + 0.05, [YT - 0.12, 3.72], [[-2.35, 3.72, -1.25, YT - 0.12], [1.75, 3.72, 0.65, YT - 0.12]]);
+                dormer(-0.3, H + 0.42, 0.25, 1.25, 5.3, 6.95, 8.75, 6.3, 0.95, 1.05);
+            } else {           // тыл (рамка: x вправо = мир −x): дверь по центру, по окну в боковых пролётах, раскосы зеркально
+                const DR = 1.8, P1 = 0.45, P2 = 3.15;
+                frame(H, [P1, P2, -X0 - 0.12], 0.95, YT, -2.3, -X0 + 0.05, [3.72], [[P1, 3.72, P1 - 1.35, YT - 0.12], [P2, 3.72, P2 + 1.35, YT - 0.12]]);
+                frame(H, [-X1 + 0.12], 4.2, YT, -X1 - 0.05, -X0 + 0.05, [YT - 0.12], []);   // верхняя обвязка и угол над навесом
+                dormer(DR, H + 0.42, 0.25, 1.25, 5.3, 6.95, 8.75, 6.3, 0.95, 1.05);
+                B.sign('mdoor', DR, 2.0, H + 0.06, 1.5, 2.5);
+                for (const s of [-1, 1]) wood([DR + s * 0.86, 0.45, H + 0.08], [DR + s * 0.86, 3.32, H + 0.08], 0.22, 0.24);
+                wood([DR - 1.08, 3.4, H + 0.1], [DR + 1.08, 3.4, H + 0.1], 0.28, 0.26, 1.12);
+                base(DR - 1.0, DR + 1.0, H, H + 0.9, 0.42); base(DR - 1.2, DR + 1.2, H + 0.8, H + 1.35, 0.2);
+                swin((P1 - 2.3) / 2, 2.4, H, 0.85, 1.05); swin((P2 - X0 - 0.12) / 2, 2.4, H, 0.85, 1.05);
+            }
+        });
+        // ворота: две створки из досок, петли, кольца
+        const zf = C + H, DX = -0.3;
+        B.box('raw', DX, 1.9, zf + 0.01, 3.1, 3.0, 0.04, { t: [0.03, 0.02, 0.014] });
+        for (const s of [-1, 1]) {
+            for (let i = 0; i < 6; i++) plank(DX + s * (0.14 + i * 0.245), 1.93, zf + 0.09, 0.237, 2.94, 0.08, 1, i + (s > 0 ? 3 : 0), { t: 1.0 });
+            for (const y of [0.85, 1.95, 3.05]) bar('raw', [DX + s * 0.06, y, zf + 0.15], [DX + s * 1.48, y, zf + 0.15], 0.045, 0.13, { t: IR, ch: 0.012 });
+            wood([DX + s * 0.12, 0.9, zf + 0.15], [DX + s * 1.42, 2.98, zf + 0.15], 0.05, 0.15, 0.95);
+            bar('raw', [DX + s * 0.2, 1.62, zf + 0.2], [DX + s * 0.2, 1.85, zf + 0.2], 0.05, 0.05, { t: [0.2, 0.21, 0.23], ch: 0.015 });
+            wood([DX + s * 1.68, 0.4, zf + 0.12], [DX + s * 1.68, 3.62, zf + 0.12], 0.32, 0.3, 1.1); frus('mplinth', DX + s * 1.68, zf + 0.12, -0.3, 0.85, 0.5, 0.48, 0.42, 0.4, { uv: 0.303, t: 1.9 });
+            plate(DX + s * 1.68, 3.62, zf + 0.32, 0.36);
+        }
+        wood([DX - 2.0, 3.62, zf + 0.16], [DX + 2.0, 3.62, zf + 0.16], 0.36, 0.36, 1.14);
+        B.box('mplinth', DX, 0.0, zf + 0.45, 3.0, 0.76, 0.9, { uv: 0.303, t: 1.7 }); B.box('mplinth', DX, -0.1, zf + 1.05, 3.5, 0.6, 0.6, { uv: 0.303, t: 1.6 });
+        board('stSign', DX, 4.42, zf + 0.22, 1.45, 1.06); bar('raw', [DX - 0.5, 4.95, zf + 0.2], [DX - 0.5, 5.1, zf + 0.2], 0.04, 0.04, { t: IR }); bar('raw', [DX + 0.5, 4.95, zf + 0.2], [DX + 0.5, 5.1, zf + 0.2], 0.04, 0.04, { t: IR });
+        flag(2.12, 3.55, zf + 0.26, 0.74, 1.85);
+        hang('stSign', -2.95, 4.62, zf, 1.9);
+        // правый фронтон главного дома над навесом
+        B.frame({ x: 0, z: C, yaw: Math.PI / 2 }, () => { frame(X1, [0], YT + 0.1, 8.4, -1.9, 1.9, [6.6], [[-1.3, 6.75, -0.1, 8.2], [1.3, 6.75, 0.1, 8.2]]); });
+        // ---------- левое крыло
+        const L0 = -8.3, LH = 2.95, LR = 7.1, LT = 4.7;
+        base(L0 - 0.08, X0, C - LH - 0.08, C + LH + 0.08, 0.93);
+        B.box('plaster', (L0 + X0) / 2, (0.9 + LT) / 2, C, X0 - L0, LT - 0.9, 2 * LH, {});
+        face('plaster', [[L0, LT, C - LH], [L0, LT, C + LH], [L0, LR - 0.2, C]], [X0, 5, C]);
+        roof({ c: C, x0: L0 - 0.35, x1: X0 + 0.05, run: 3.4, yE: 4.56, yR: LR, e0: true });
+        B.frame({ x: 0, z: C, yaw: -Math.PI / 2 }, () => { frame(-L0, [-LH + 0.12, -1.0, 1.0, LH - 0.12], 0.93, LT, -LH - 0.05, LH + 0.05, [LT, 2.75], [[-LH + 0.12, 2.75, -1.0, LT], [LH - 0.12, 2.75, 1.0, LT]]); wood([0, LT + 0.1, -L0 + 0.04], [0, 6.6, -L0 + 0.04], 0.26, 0.2); swin(0, 3.72, -L0, 0.62, 0.95); });
+        B.frame({ x: 0, z: C, yaw: Math.PI }, () => frame(LH, [8.18], 0.93, LT, 6.0, 8.35, [LT - 0.12, 2.75], [[6.08, 2.75, 8.18, LT - 0.12], [8.18, 2.75, 6.08, LT - 0.12]]));
+        frame(C + LH, [L0 + 0.12], 0.95, LT, L0 - 0.05, X0, [LT - 0.12], []);
+        swin(-4.12, 2.35, zf, 0.8, 0.95);
+        B.sign('mdoor', -7.15, 1.95, C + LH + 0.07, 1.2, 2.2);
+        // эркер над лавкой и тент
+        dormer(-4.75, zf + 0.85, zf - 2.2, 1.12, 3.78, 5.25, 7.1, 4.72, 0.78, 0.9);
+        for (const s of [-1, 1]) wood([-4.75 + s * 0.95, 3.0, zf + 0.06], [-4.75 + s * 0.95, 3.8, zf + 0.72], 0.18, 0.2, 1.0);
+        face('fbeam', [[-5.87, 3.78, zf], [-3.63, 3.78, zf], [-3.63, 3.78, zf + 0.85], [-5.87, 3.78, zf + 0.85]], [-4.75, 5, zf], { t: 0.6, uv: 1.36 });
+        awning(-8.25, -3.4, zf + 0.72, 3.66, zf + 2.75, 2.86, [-8.05, -3.6], 0.5);
+        counter(-7.75, -5.1, zf + 2.3, 0.7, 1.02);
+        // ---------- навес со стойлами
+        const S1 = 8.3, ZB = -4.7, SR = 6.35;
+        roof({ c: C, x0: X1 - 0.3, x1: S1 + 0.35, run: [4.45, 3.15], yE: [3.58, 4.42], yR: SR, e1: true });
+        B.box('mplinth', (X1 + S1) / 2, -0.1, (ZB + 2.35) / 2, S1 - X1, 0.66, 2.35 - ZB, { uv: 0.303, t: 1.5 });              // каменный пол (верх 0.23)
+        base(X1, S1 + 0.06, ZB - 0.14, ZB + 0.14, 1.15); B.box('plaster', (X1 + S1) / 2, 2.4, ZB, S1 - X1, 2.55, 0.2, {});
+        B.frame({ x: 0, z: 0, yaw: Math.PI }, () => frame(-ZB + 0.1, [-5.33], 1.1, 3.62, -S1 - 0.03, -X1 + 0.33, [3.48, 1.24], [[-S1 + 0.1, 1.24, -5.33, 3.48], [-X1 + 0.16, 1.24, -5.33, 3.48]]));
+        B.box('plaster', X1 - 0.12, 1.85, (ZB + C - H) / 2, 0.3, 3.7, C - H - ZB + 0.1, {}); base(X1 - 0.3, X1 + 0.06, ZB - 0.1, C - H, 1.12); for (const x of [X1 - 0.13, S1 - 0.1]) wood([x, 1.1, ZB - 0.02], [x, 3.66, ZB - 0.02], 0.34, 0.36, 1.08);
+        for (const [x, i] of [[X1 + 0.045, 0], [X1 - 0.285, 20]]) face('plaster', [[x, 3.6, ZB - 0.05], [x, 3.6, C - H + 0.05], [x, 4.28, C - H + 0.05], [x, 3.72, ZB - 0.05]], [i, 4, -4.3]);   // торец между домом и задней стеной навеса
+        for (let i = 0; i < 9; i++) plank(X1 + 0.32 + i * 0.63, 1.95, ZB + 0.15, 0.62, 3.3, 0.06, 1, i, { t: 0.72 });                  // дощатая обшивка изнутри
+        base(S1 - 0.22, S1 + 0.1, ZB, 1.7, 1.25); plank(S1 - 0.06, 1.29, (ZB + 1.7) / 2, 0.44, 0.09, 1.7 - ZB, 2, 2, { t: 0.95 });
+        wood([S1 - 0.06, 1.3, C], [S1 - 0.06, 4.1, C], 0.26, 0.26, 1.08);
+        frus('mplinth', S1 - 0.16, 1.95, -0.3, 1.7, 0.86, 0.86, 0.7, 0.7, { uv: 0.303, t: 1.9 }); wood([S1 - 0.16, 1.35, 1.95], [S1 - 0.16, 4.5, 1.95], 0.34, 0.34, 1.1); wood([X1 + 0.2, 0.2, 1.95], [X1 + 0.2, 4.5, 1.95], 0.3, 0.3, 1.1);
+        wood([X1, 4.38, 1.95], [S1 + 0.2, 4.38, 1.95], 0.28, 0.34, 1.14); wood([S1 - 0.05, 4.1, -4.05], [S1 - 0.05, 4.1, 2.1], 0.26, 0.26, 1.1);
+        for (const [x, s] of [[S1 - 0.16, -1], [X1 + 0.2, 1]]) wood([x, 3.2, 1.95], [x + s * 1.1, 4.36, 1.95], 0.2, 0.22, 1.02);
+        for (const x of [4.0, 5.5, 7.0]) wood([x, 4.15, ZB + 1.0], [x, 4.36, 1.9], 0.18, 0.2, 0.9);
+        face('plaster', [[S1 - 0.06, 4.2, -3.7], [S1 - 0.06, 4.2, 1.75], [S1 - 0.06, SR - 0.22, C]], [0, 5, C]);                      // торец навеса
+        face('plaster', [[S1 - 0.1, 4.2, -3.7], [S1 - 0.1, 4.2, 1.75], [S1 - 0.1, SR - 0.22, C]], [20, 5, C], { t: 0.8 });
+        wood([S1 + 0.02, 4.1, C], [S1 + 0.02, 6.12, C], 0.2, 0.24); for (const q of [-1, 1]) wood([S1 - 0.01, 4.1, C + q * 1.75], [S1 - 0.01, 5.55, C], 0.17, 0.18, 1.0);
+        // перегородка стойл, жерди, ясли
+        for (const x of [5.45]) { for (let i = 0; i < 5; i++) plank(x, 0.45 + i * 0.27, -2.68, 0.07, 0.255, 3.7, 2, i, { t: 0.9 }); for (const z of [C, -4.4]) wood([x, 0.2, z], [x, z > -2 ? 4.9 : 3.6, z], 0.24, 0.24, 1.05); wood([x, 1.78, -4.5], [x, 1.78, C], 0.18, 0.14, 1.08); }
+        for (const [a, b] of [[X1 + 0.1, 5.35], [5.55, S1 - 0.25]]) for (const y of [0.75, 1.25]) wood([a, y, C], [b, y, C], 0.1, 0.13, 1.0);
+        for (const x of [4.05, 6.85]) { for (const q of [0, 1]) plank(x, 0.85, -4.42 + q * 0.62, 1.9, 0.42, 0.06, 0, 1 + q); plank(x, 0.68, -4.1, 1.9, 0.06, 0.6, 0, 4); frus('cloth', x, -4.1, 0.72, 0.36, 1.8, 0.56, 1.2, 0.3, { t: [0.42, 0.3, 0.1] }); for (const s of [-0.8, 0.8]) wood([x + s, 0.2, -4.1], [x + s, 0.7, -4.1], 0.14, 0.5, 1.0); }
+        const R = (x0, x1, z0, z1) => ({ x0, x1, z0, z1 });
+        return { rects: [R(-8.35, 2.6, -3.95, 2.3), R(-3.0, -0.6, -5.1, -3.9), R(2.3, 8.35, -4.8, 2.1), R(-8.2, -3.45, 2.2, 4.95), R(-3.6, 2.4, 2.2, 3.5)], platform: null, w: 18, d: 11, h: 10.5 };
+    }
+
+    /** forge: кузница «Синее пламя». Фасад +Z: дом с крыльцом и тентом, справа открытая мастерская с горном (живой огонь), сзади навес с дровами. */
+    function buildForge(B, cfg) {
+        const K = craftKit(B), { face, frus, bar, wood, plate, flag, roof, frame, plank, swin, dormer, awning, counter, board, hang, base, chimney, SC, IR } = K;
+        const C = -0.9, H = 3.75, X0 = -7.8, X1 = 1.2, YB = 1.15, YT = 6.2, YR = 10.0, zf = C + H;
+        base(X0 - 0.12, X1 + 0.1, C - H - 0.12, C + H + 0.12, YB);
+        B.box('plaster', (X0 + X1) / 2, (YB - 0.05 + YT) / 2, C, X1 - X0, YT - YB + 0.05, 2 * H, {});
+        for (const x of [X0, X1]) face('plaster', [[x, YT, C - H], [x, YT, C + H], [x, YR - 0.2, C]], [(X0 + X1) / 2, 7, C]);
+        roof({ c: C, x0: X0 - 0.35, x1: X1 + 0.3, run: 4.3, yE: 5.9, yR: YR, e0: true, e1: true });
+        chimney(0.2, C + 0.6, 7.5, 11.0, 1.15, 1.2);
+        B.frame({ x: 0, z: C, yaw: 0 }, () => {
+            frame(H, [X0 + 0.12, -4.2, -0.75, X1 - 0.12], YB, YT, X0 - 0.05, X1 + 0.05, [YT - 0.12, 4.62], [[X0 + 0.12, 4.62, -6.35, YT - 0.12], [-4.2, 4.62, -5.53, YT - 0.12]]);
+            dormer(-2.3, H + 0.3, 0.35, 1.25, 6.1, 7.75, 9.5, 7.05, 0.95, 1.05); swin(0.165, 3.05, H, 0.85, 1.15, false); swin(-5.94, 3.0, H, 1.0, 1.0);
+        });
+        B.frame({ x: 0, z: C, yaw: Math.PI }, () => frame(H, [-X1 + 0.12, 1.75, 4.85, -X0 - 0.12], YB, YT, -X1 - 0.05, -X0 + 0.05, [YT - 0.12, 4.66, 1.28], [[-X1 + 0.12, 1.28, 1.75, 4.66], [-X0 - 0.12, 1.28, 4.85, 4.66], [1.75, 4.74, 0.4, YT - 0.12], [4.85, 4.74, 6.2, YT - 0.12]]));
+        B.frame({ x: 0, z: C, yaw: -Math.PI / 2 }, () => {   // левый торец
+            frame(-X0, [-H + 0.12, -1.3, 1.3, H - 0.12], YB, YT, -H - 0.05, H + 0.05, [YT, 3.9, 1.28], [[-H + 0.12, 1.28, -1.3, 3.9], [H - 0.12, 1.28, 1.3, 3.9], [-H + 0.12, YT, -1.3, 3.9], [H - 0.12, YT, 1.3, 3.9]]);
+            wood([0, YT + 0.1, -X0 + 0.04], [0, 9.4, -X0 + 0.04], 0.26, 0.2); wood([-1.9, 7.75, -X0 + 0.07], [1.9, 7.75, -X0 + 0.07], 0.18, 0.22, 1.08); for (const s of [-1, 1]) wood([s * 2.7, YT, -X0 + 0.03 + s * 0.006], [0, 7.75, -X0 + 0.03 + s * 0.006], 0.18, 0.2, 1.0);
+            swin(0, 2.75, -X0, 0.95, 1.05);
+        });
+        B.frame({ x: 0, z: C, yaw: Math.PI / 2 }, () => { frame(X1, [0], YT, 9.4, -2.1, 2.1, [7.35], [[-1.6, 7.35, 0, 9.0], [1.6, 7.35, 0, 9.0]]); frame(X1, [-H + 0.13, -1.25, 1.25, H - 0.13], YB, 4.05, -H + 0.02, H - 0.02, [3.3, 1.28], [[-H + 0.13, 1.28, -1.25, 3.3], [H - 0.13, 1.28, 1.25, 3.3]]); });
+        // ---------- крыльцо
+        const PX = -2.3, PZ = 5.0;
+        base(PX - 1.5, PX + 1.5, zf, PZ, 1.12); B.box('mplinth', PX, 1.13, (zf + PZ) / 2, 3.1, 0.08, PZ - zf + 0.1, { uv: 0.303, t: 1.9, bottom: true });
+        for (let i = 0; i < 4; i++) B.box('mplinth', PX, (0.92 - i * 0.23 - 0.4) / 2, PZ + 0.05 + (i + 0.5) * 0.5, 2.5 + i * 0.02, 0.92 - i * 0.23 + 0.4, 0.52, { uv: 0.303, t: 1.75 + (i % 2) * 0.15 });
+        B.sign('mdoor', PX, 2.45, zf + 0.07, 1.5, 2.56);
+        for (const s of [-1, 1]) { wood([PX + s * 0.88, 1.15, zf + 0.1], [PX + s * 0.88, 3.85, zf + 0.1], 0.24, 0.26); wood([PX + s * 1.36, 1.15, PZ - 0.2], [PX + s * 1.36, 4.2, PZ - 0.2], 0.24, 0.24, 1.1); wood([PX + s * 1.36, 4.12, zf], [PX + s * 1.36, 4.12, PZ + 0.1], 0.2, 0.24, 1.08); wood([PX + s * 1.3, 3.4, PZ - 0.2], [PX + s * 0.65, 4.05, PZ - 0.2], 0.15, 0.17, 1.0); for (const y of [1.55, 1.95]) wood([PX + s * 1.36, y, zf + 0.1], [PX + s * 1.36, y, PZ - 0.25], 0.09, 0.12, 1.0); }
+        wood([PX - 1.05, 3.87, zf + 0.12], [PX + 1.05, 3.87, zf + 0.12], 0.28, 0.26, 1.12); wood([PX - 1.5, 4.12, PZ - 0.2], [PX + 1.5, 4.12, PZ - 0.2], 0.24, 0.26, 1.12);
+        B.frame({ x: PX, z: 0, yaw: Math.PI / 2 }, () => roof({ c: 0, x0: -PZ - 0.25, x1: -zf + 0.05, run: 1.85, yE: 4.05, yR: 5.55, e0: true, tails: false }));
+        face('plaster', [[PX - 1.45, 4.22, PZ - 0.2], [PX + 1.45, 4.22, PZ - 0.2], [PX, 5.35, PZ - 0.2]], [PX, 4.5, 0]); wood([PX, 4.2, PZ - 0.16], [PX, 5.2, PZ - 0.16], 0.18, 0.16);
+        // тент и прилавок слева, вывеска
+        awning(-7.95, -4.35, zf + 0.06, 4.3, PZ + 0.25, 3.35, [-7.75, -4.55], 0.5); counter(-7.5, -5.0, PZ - 0.35, 0.72, 1.0);
+        hang('fgSign', -7.55, 5.62, zf, 1.9);
+        // ---------- мастерская
+        const M = 4.75, S1 = 7.95, ZB = -4.5, ZF = 2.85, FY = 0.3;
+        B.frame({ x: M, z: 0, yaw: Math.PI / 2 }, () => roof({ c: 0, x0: -ZF - 0.55, x1: -ZB + 0.35, run: 3.6, yE: 4.3, yR: 6.3, e0: true, e1: true }));
+        B.box('mplinth', (X1 + S1 + 0.2) / 2, FY / 2 - 0.2, (ZB + 4.2) / 2, S1 + 0.2 - X1, FY + 0.4, 4.2 - ZB, { uv: 0.303, t: 1.45 });
+        for (const [x, z] of [[S1, ZF], [S1, -0.85], [S1, ZB], [X1 + 0.32, ZF]]) { wood([x, z === ZB ? 1.1 : FY, z], [x, 4.0, z], 0.32, 0.32, 1.1); if (z !== ZB) frus('mplinth', x, z, 0, FY + 0.38, 0.56, 0.56, 0.46, 0.46, { uv: 0.303, t: 1.9 }); }
+        wood([S1, 4.12, ZB - 0.2], [S1, 4.12, ZF + 0.3], 0.28, 0.32, 1.12); wood([X1 + 0.32, 4.12, ZB], [X1 + 0.32, 4.12, ZF + 0.3], 0.26, 0.3, 1.1);
+        for (const z of [ZF, -0.85, ZB]) {   // фермы
+            wood([X1 + 0.2, 4.14, z], [S1 + 0.02, 4.14, z], 0.26, 0.3, 1.14); wood([M, 4.25, z], [M, 6.0, z], 0.22, 0.2, 1.05);
+            for (const s of [-1, 1]) { wood([M + s * 1.9, 4.14, z + s * 0.006], [M, 5.72, z + s * 0.006], 0.16, 0.18, 1.0); if (s > 0 || z === ZF) wood([M + s * 3.2, 3.1, z], [M + s * 2.2, 4.14, z], 0.18, 0.2, 1.02); }
+        }
+        base(X1 + 0.02, S1 + 0.23, ZB - 0.24, ZB + 0.23, 1.25); B.box('plaster', (X1 + S1) / 2, 2.7, ZB - 0.03, S1 - X1, 3.04, 0.19, {});
+        face('plaster', [[X1 + 0.1, 4.2, ZB - 0.12], [S1, 4.2, ZB - 0.12], [S1, 4.3, ZB - 0.12], [M, 6.08, ZB - 0.12], [X1 + 0.1, 4.2, ZB - 0.12]].slice(0, 4), [M, 5, 0]); face('plaster', [[X1 + 0.1, 4.2, ZB + 0.065], [S1, 4.2, ZB + 0.065], [S1, 4.3, ZB + 0.065], [M, 6.08, ZB + 0.065]], [M, 5, -20], { t: 0.8 });
+        board('fgSign', M, 5.02, ZF + 0.17, 1.12, 0.84);
+        B.frame({ x: 0, z: 0, yaw: Math.PI }, () => { frame(-ZB + 0.12, [-5.7, -3.45], 1.2, 4.1, -S1 - 0.14, -X1 - 0.02, [2.75, 1.36, 4.08], [[-S1, 1.36, -5.7, 2.75], [-X1 - 0.05, 1.36, -3.45, 2.75]]); frame(-ZB + 0.12, [-M], 4.08, 6.0, 0, 0, [], [[-M - 1.75, 4.08, -M, 5.55], [-M + 1.75, 4.08, -M, 5.55]]); });
+        // ограда справа
+        for (const z of [1.0, -2.6]) wood([S1 + 0.17, 0.1, z], [S1 + 0.17, 1.55, z], 0.22, 0.22, 1.0);
+        for (let i = 0; i < 3; i++) plank(S1 + 0.17, 0.62 + i * 0.36, (ZB + ZF) / 2, 0.08, 0.26, ZF - ZB - 0.2, 2, i, { t: 0.95 });
+        // горн: стол, устье с пилонами и аркой, кожух, труба сквозь крышу
+        const GX = 5.75, GZ = -3.3;
+        frus('mstone', GX, GZ, 0, 1.45, 2.9, 2.2, 2.7, 2.05, { uv: 0.851, t: SC }); B.box('mplinth', GX, 1.5, GZ, 2.86, 0.14, 2.2, { uv: 0.303, t: 1.8, bottom: true });
+        for (const s of [-1, 1]) B.box('mstone', GX + s * 1.12, 2.1, GZ - 0.05, 0.44, 1.1, 1.9, { uv: 0.851, t: SC });
+        B.box('raw', GX, 2.1, GZ - 0.86, 1.9, 1.15, 0.1, { t: [0.016, 0.012, 0.01] }); for (const s of [-1, 1]) B.box('raw', GX + s * 0.91, 2.1, GZ - 0.1, 0.03, 1.1, 1.7, { t: [0.03, 0.022, 0.018] });
+        for (const s of [-1, 1]) bar('mplinth', [GX + s * 0.98, 2.42, GZ + 0.86], [GX + s * 0.38, 2.78, GZ + 0.86 + s * 0.006], 0.24, 0.26, { uv: 0.303, t: 1.9 }); bar('mplinth', [GX - 0.44, 2.8, GZ + 0.87], [GX + 0.44, 2.8, GZ + 0.87], 0.26, 0.26, { uv: 0.303, t: 2.0 });
+        B.box('mstone', GX, 2.86, GZ - 0.05, 2.68, 0.42, 1.9, { uv: 0.851, t: SC, bottom: true });
+        frus('mstone', GX, GZ - 0.05, 3.07, 2.1, 2.7, 1.96, 1.3, 1.2, { uv: 0.851, t: SC }); chimney(GX, GZ - 0.05, 5.1, 8.7, 1.2, 1.1);
+        B.box('raw', GX, 1.6, GZ + 0.05, 1.7, 0.1, 1.4, { t: [0.02, 0.016, 0.014] });
+        for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.12 + (i % 5) * 0.12; bar(i % 3 ? 'raw' : 'flame', [GX + Math.cos(a) * r - 0.07, 1.68 + (i % 4) * 0.02, GZ + 0.05 + Math.sin(a) * r * 0.8], [GX + Math.cos(a) * r + 0.07, 1.69 + (i % 3) * 0.02, GZ + 0.08 + Math.sin(a) * r * 0.8], 0.15, 0.12, { t: i % 3 ? [0.05, 0.02, 0.012] : [0.9, 0.24, 0.04], ch: 0.04 }); }
+        // меха слева от горна
+        for (const s of [-1, 1]) plank(3.85, 1.35 + s * 0.2, GZ + 0.1, 1.0, 0.06, 0.8, 0, 2, { rz: s * 0.14 }); frus('cloth', 3.85, GZ + 0.1, 1.17, 0.36, 0.9, 0.7, 0.9, 0.7, { t: [0.09, 0.04, 0.02] }); bar('raw', [4.3, 1.4, GZ + 0.1], [4.75, 1.62, GZ + 0.1], 0.1, 0.1, { t: IR }); for (const s of [-1, 1]) wood([3.55 + (s > 0 ? 0.6 : 0), FY, GZ + 0.1], [3.55 + (s > 0 ? 0.6 : 0), 1.14, GZ + 0.1], 0.14, 0.5, 1.0);
+        // наковальня на колоде
+        const AX = 4.1, AZ = 1.6; B.cyl('fbeam', AX, FY - 0.05, AZ, 0.42, 0.38, 0.62, 12, { uv: 1.36, t: 0.85 }); B.cyl('fbeam', AX, FY + 0.565, AZ, 0.38, 0.0, 0.01, 12, { t: 0.7 });
+        for (const y of [0.12, 0.44]) B.cyl('raw', AX, FY + y, AZ, 0.43 - y * 0.06, 0.43 - y * 0.06, 0.07, 12, { t: IR });
+        const AY = FY + 0.57; frus('raw', AX, AZ, AY, 0.12, 0.56, 0.36, 0.5, 0.3, { t: IR }); frus('raw', AX, AZ, AY + 0.1, 0.2, 0.36, 0.2, 0.3, 0.17, { t: IR }); frus('raw', AX, AZ, AY + 0.28, 0.08, 0.3, 0.17, 0.66, 0.26, { t: IR }); B.box('raw', AX, AY + 0.42, AZ, 0.7, 0.14, 0.27, { t: [0.19, 0.2, 0.22], bottom: true });
+        B.frame({ x: AX - 0.34, z: AZ, yaw: 0 }, () => { const n = 8, r = 0.12, y = AY + 0.42; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832; face('raw', [[0, y + Math.sin(a) * r * 0.55, Math.cos(a) * r], [0, y + Math.sin(b) * r * 0.55, Math.cos(b) * r], [-0.42, y + 0.05, 0]], [-0.1, y, 0], { t: [0.17, 0.18, 0.2] }); } });
+        wood([AX + 0.02, AY + 0.54, AZ - 0.05], [AX + 0.42, AY + 0.56, AZ + 0.2], 0.045, 0.045, 1.1, { ch: 0.012 }); bar('raw', [AX - 0.04, AY + 0.55, AZ + 0.02], [AX + 0.06, AY + 0.55, AZ - 0.13], 0.11, 0.11, { t: IR, ch: 0.02 });
+        // верстак и инструменты у стены
+        for (const [x, z] of [[1.75, -3.95], [3.0, -3.95], [1.75, -3.35], [3.0, -3.35]]) wood([x, FY, z], [x, 1.12, z], 0.13, 0.13, 1.0); for (let i = 0; i < 3; i++) plank(2.37, 1.16, -3.92 + i * 0.27, 1.6, 0.08, 0.262, 0, i + 1, { t: 0.95 });
+        wood([1.55, 2.45, ZB + 0.14], [3.3, 2.45, ZB + 0.14], 0.08, 0.16, 1.05);
+        for (let i = 0; i < 4; i++) { const x = 1.8 + i * 0.42, z = ZB + 0.24; wood([x, 1.75 + (i % 2) * 0.12, z], [x, 2.4, z], 0.05, 0.05, 1.1, { ch: 0.012 }); bar('raw', [x - 0.13, 2.38, z], [x + 0.13, 2.38, z], 0.1, 0.12, { t: IR, ch: 0.02 }); }
+        // ---------- навес с дровами сзади
+        const RZ = C - H, RE = -6.45;
+        face('slate', [[X0 + 0.1, 4.45, RZ - 0.02], [0.9, 4.45, RZ - 0.02], [0.9, 3.4, RE], [X0 + 0.1, 3.4, RE]], [-3, 0, RZ]); face('fbeam', [[X0 + 0.1, 4.3, RZ - 0.02], [0.9, 4.3, RZ - 0.02], [0.9, 3.25, RE], [X0 + 0.1, 3.25, RE]], [-3, 20, RZ], { t: 0.5, uv: 1.36 });
+        wood([X0 + 0.05, 3.32, RE], [0.95, 3.32, RE], 0.18, 0.24, 1.08); for (const x of [X0 + 0.12, 0.88]) wood([x, 4.38, RZ], [x, 3.32, RE], 0.16, 0.24, 1.05);
+        for (const x of [X0 + 0.3, -3.4, 0.7]) { wood([x, 0.2, RE + 0.18], [x, 3.25, RE + 0.18], 0.22, 0.22, 1.08); frus('mplinth', x, RE + 0.18, -0.3, 0.66, 0.5, 0.5, 0.4, 0.4, { uv: 0.303, t: 1.9 }); }
+        for (let r = 0; r < 4; r++) for (let i = 0; i < 9 - r; i++) { const x = -7.0 + r * 0.17 + i * 0.34; bar('fbeam', [x, 0.17 + r * 0.29, RZ - 0.3], [x, 0.17 + r * 0.29, RZ - 1.35 - ((i * 7 + r * 3) % 5) * 0.03], 0.32, 0.32, { ch: 0.1, uv: 1.36, t: 0.82, jit: 0.3 }); }
+        const R = (x0, x1, z0, z1) => ({ x0, x1, z0, z1 });
+        return { rects: [R(-7.9, 1.3, -4.75, 2.9), R(-7.7, 0.9, -6.45, -4.6), R(-7.95, -3.7, 2.8, 5.1), R(-3.85, -0.8, 2.8, 7.0), R(-0.9, 0.3, 2.8, 4.0), R(1.2, 8.1, -4.75, 4.15)], platform: null, w: 17, d: 13, h: 11, fires: [{ x: GX, y: 1.62, z: GZ + 0.05, size: 0.95, glow: 0.36 }] };
+    }
+
     // ------------------------------------------------------------------ вход в Храм Стихий (саванна): врата-пилоны с печатью
     // Фасад — локальный +Z. Два пилона с рунами четырёх стихий, архитрав с карнизом, между ними — светящаяся печать-портал.
     function buildTempleGate(B, cfg) {
@@ -2929,8 +3193,8 @@
     }
     const _v2 = new THREE.Vector2();
 
-    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, beachStair: buildBeachStair, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, fortGate: buildFortGate, fortTower: buildFortTower, barracks: buildBarracks, marketStall: buildMarketStall, fountain: buildFountain, buildTempleGate };
-    const CAMERA_BLOCK = { fortGate: ['fstone', 'mstone', 'fbeam', 'slate'], fortTower: ['fstone', 'mstone', 'fbeam', 'slate'], barracks: ['mstone', 'mplinth', 'fbeam', 'slate'], seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'], marketStall: [], fountain: [], beachStair: [] };
+    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, beachStair: buildBeachStair, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, fortGate: buildFortGate, fortTower: buildFortTower, barracks: buildBarracks, stable: buildStable, forge: buildForge, marketStall: buildMarketStall, fountain: buildFountain, buildTempleGate };
+    const CAMERA_BLOCK = { stable: ['mstone', 'mplinth', 'plaster', 'slate', 'fbeam'], forge: ['mstone', 'mplinth', 'plaster', 'slate', 'fbeam'], fortGate: ['fstone', 'mstone', 'fbeam', 'slate'], fortTower: ['fstone', 'mstone', 'fbeam', 'slate'], barracks: ['mstone', 'mplinth', 'fbeam', 'slate'], seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'], marketStall: [], fountain: [], beachStair: [] };
 
     // ------------------------------------------------------------------ менеджер локации
     class AveloraTown {
@@ -2939,7 +3203,7 @@
             this.root = new THREE.Group(); this.root.name = 'town';
             game.locationRoot.add(this.root);
             this.shared = sharedMaterials();
-            this.items = []; this.platformIds = [];
+            this.items = []; this.platformIds = []; this.fires = [];
             this.stats = { buildings: 0, meshes: 0, triangles: 0 };
             for (const b of (cfg.buildings || [])) { try { this.add(b); } catch (e) { console.error('[Avelora] town building failed', b, e); } }
             AveloraTown.lastStats = this.stats;
@@ -3001,6 +3265,11 @@
                 this.stats.triangles += buf.tris();
             }
             if (info.objects) for (const o of info.objects) group.add(o);   // готовые объекты (брызги фонтана)
+            if (info.fires && window.AveloraFire) for (const f of info.fires) {   // живой огонь (горн кузницы): локальные координаты здания
+                const P = B.T(f.x, f.y, f.z);
+                this.fires.push(new window.AveloraFire(this.root, { x: P[0], y: P[1], z: P[2], size: f.size || 1, seed: 41 }));
+                if (f.glow) this.fires[this.fires.length - 1].glow.scale.setScalar(f.glow);   // отсвет не шире устья горна
+            }
             this.root.add(group);
             this.stats.meshes += meshes.length; this.stats.buildings++;
             if (game.addCameraBlocker) for (const m of meshes) if (blockers.includes(m.name)) game.addCameraBlocker(m);
@@ -3070,7 +3339,7 @@
         }
 
         /** Время для анимированных материалов (вода фонтана); вызывается из main.js каждый кадр. */
-        update(delta) { if (this.shared && this.shared.time) this.shared.time.value += delta; }
+        update(delta) { if (this.shared && this.shared.time) this.shared.time.value += delta; for (let i = 0; i < this.fires.length; i++) this.fires[i].update(delta || 0); }
 
         /** пластина портала врат: тёмная и «мёртвая», пока вход закрыт (низкий уровень / откат) */
         setGateLocked(lock) { const m = this.shared && this.shared.mats.gatePortal; if (m && m.uniforms) m.uniforms.uLock.value = lock ? 1 : 0; }
@@ -3078,6 +3347,7 @@
         dispose() {
             if (this.disposed) return;
             this.disposed = true;
+            this.fires.forEach(f => f.dispose()); this.fires.length = 0;
             const terrain = this.game.terrain;
             if (terrain && terrain.removePlatform) for (const id of this.platformIds) terrain.removePlatform(id);
             this.root.traverse(o => { if (o.geometry) o.geometry.dispose(); });

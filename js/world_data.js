@@ -2721,6 +2721,9 @@ window.LOCATIONS = {
                 { id: 'rl_tower_sw', type: 'fortTower', x: -35.0, z: 50.0, r: 0, prep: false },
                 { id: 'rl_tower_nw', type: 'fortTower', x: -35.0, z: -39.0, r: 0, prep: false },
                 { id: 'rl_barracks', type: 'barracks', x: 90.58, z: 14.44, r: -Math.PI / 2, prep: false },
+                // Конюшня и кузница (2026-12-23, town.js stable / forge) вместо Meshy blue_horseshoe_stable и ember_forge: те же место и габарит, без цветов
+                { id: 'rl_stable', type: 'stable', x: 68.13, z: 16.96, r: -Math.PI / 2, prep: false },
+                { id: 'rl_forge', type: 'forge', x: 43.62, z: 34.42, r: Math.PI / 2, prep: false },
                 // Городская стена (town.js castleWall): 8 модулей по 5 м = 40 м, тонкая плоская; концы заходят в тело башен.
                 // Идёт строго на запад (z=50) от западной башни ворот (x≈51.7) до дозорной башни (x=10.8).
                 { id: 'rl_wall_gate_to_tower', type: 'castleWall', x: 51.3, z: 50.0, r: -Math.PI / 2, sections: 8 },
@@ -2979,7 +2982,14 @@ window.LOCATIONS = {
             // Казарма «Синее знамя» (Meshy Blue_Banner_Lodge, S=9.0, 666k→140k тр.; проход-ворота с двумя фасадами и баннерами, дымовая труба в тыловой половине): за конюшней, через заднюю дорогу (x 78); фасад на запад к дороге, труба на востоке (назад от дороги); цоколь: СЗ угол (x 86, z 6), здание тянется на юг до z≈23; крыша/второй этаж выступают на 1 м к дороге (x 85); над залом подвала (z < 15): препятствия только наверху
             // с 2026-12-23 казарма процедурная (town.buildings: rl_barracks, town.js barracks) на том же месте
             // конюшня «Синяя подкова» (Meshy Blue Horseshoe Inn, S=9.5, 90k тр.): восточная сторона поперечной дороги, СЗ угол основания (63; 8), тянется на ЮВ до (73.6; 25.9); фасад на запад, к дороге; стойла — южный конец
-            { id: 'runeLands.blue_horseshoe_stable', prop: 'blue_horseshoe_stable', x: 68.13, z: 16.96, r: -Math.PI / 2, dy: -0.05 },
+            // с 2026-12-23 конюшня процедурная (town.buildings: rl_stable, town.js stable) на том же месте; ниже — сено, бочки и мешки у неё (непроходимость даёт само здание)
+            { id: 'rl.stable_1', prop: 'hay_bale', x: 71.28, z: 20.31, r: -1.42, s: 1.0, yFrom: [71.0, 0.0], dy: 0.23, noObstacle: true },
+            { id: 'rl.stable_2', prop: 'hay_bale', x: 70.58, z: 20.36, r: -1.67, s: 1.0, yFrom: [71.0, 0.0], dy: 0.23, noObstacle: true },
+            { id: 'rl.stable_3', prop: 'hay_bale', x: 70.43, z: 24.56, r: -0.07, s: 1.0, yFrom: [71.0, 0.0], dy: 0.23, noObstacle: true },
+            { id: 'rl.stable_4', prop: 'cargo1_barrel_s1', x: 65.18, z: 19.01, r: -1.17, s: 1.0, yFrom: [71.0, 0.0], dy: 0.00, noObstacle: true },
+            { id: 'rl.stable_5', prop: 'cargo1_sacks', x: 65.13, z: 10.36, r: -1.27, s: 1.0, yFrom: [71.0, 0.0], dy: 0.00, noObstacle: true },
+            { id: 'rl.stable_6', prop: 'cargo2_barrel_a', x: 64.98, z: 11.61, r: -0.47, s: 1.0, yFrom: [71.0, 0.0], dy: 0.00, noObstacle: true },
+            { id: 'rl.stable_7', prop: 'cargo1_crate_a', x: 65.28, z: 13.66, r: -1.45, s: 1.0, yFrom: [71.0, 0.0], dy: 0.00, noObstacle: true },
             // каменный коттедж (Meshy Moonlit Hearth Cottage 1029103728, S=6.65, 90k тр.): с 2026-12-02 стоит у городской стены (на юге, z 50), повёрнут на 90° (было r π, дверь на север, напротив таверны):
             // дверь на запад (r −π/2); передняя сторона основания (фундамент, ступени выступают ещё на ≈0.9 м) на x = 25, край основания у стены на z = 43 (основание z 30.9…43.0, x 25…32.3)
             { id: 'runeLands.stone_cottage', prop: 'stone_cottage', x: 28.4, z: 36.94, r: -Math.PI / 2, dy: -0.05 },
@@ -2998,7 +3008,13 @@ window.LOCATIONS = {
             // лавка алхимика «Лунный лист» (Meshy Moonleaf Apothecary, S=9.5, 90k тр.): западная сторона поперечной дороги, СВ угол основания (51; 6), тянется на ЮЗ до (37.8; 24); вход на восток, к дороге
             { id: 'runeLands.moonleaf_apothecary', prop: 'moonleaf_apothecary', x: 44.08, z: 15.0, r: Math.PI / 2, dy: -0.05 },
             // кузница «Синее пламя» (Meshy Blue Ember Forge, S=9.5, 90k тр.): южнее лавки через 2 м, СВ угол основания (51; 26), до z≈43; дверь на восток, к дороге, труба (горн) на север
-            { id: 'runeLands.ember_forge', prop: 'ember_forge', x: 43.62, z: 34.42, r: Math.PI / 2, dy: -0.05 },
+            // с 2026-12-23 кузница процедурная (town.buildings: rl_forge, town.js forge, живой огонь в горне) на том же месте
+            { id: 'rl.forge_1', prop: 'cargo2_barrel_a', x: 45.67, z: 27.22, r: 2.17, s: 1.0, yFrom: [71.0, 0.0], dy: 0.30, noObstacle: true },
+            { id: 'rl.forge_2', prop: 'cargo1_crate_a', x: 42.52, z: 27.27, r: 1.67, s: 1.0, yFrom: [71.0, 0.0], dy: 0.30, noObstacle: true },
+            { id: 'rl.forge_3', prop: 'cargo1_barrel_s1', x: 42.12, z: 32.42, r: 1.77, s: 1.0, yFrom: [71.0, 0.0], dy: 0.30, noObstacle: true },
+            { id: 'rl.forge_4', prop: 'cargo1_sacks', x: 47.22, z: 39.62, r: 2.07, s: 1.0, yFrom: [71.0, 0.0], dy: 0.00, noObstacle: true },
+            { id: 'rl.forge_5', prop: 'cargo1_barrel_s1', x: 47.27, z: 41.32, r: 2.57, s: 1.0, yFrom: [71.0, 0.0], dy: 0.00, noObstacle: true },
+            { id: 'rl.forge_6', prop: 'cargo1_crate_a', x: 47.07, z: 34.62, r: 1.47, s: 1.0, yFrom: [71.0, 0.0], dy: 0.00, noObstacle: true },
             // под землёй, в центре рунического круга зала; dy опускает основание (земляной диск) под пол, площадка вровень с полом
             { id: 'runeLands.rune_portal', prop: 'rune_portal', x: 102.6, z: 0.0, r: Math.PI * 1.5, under: 'oldCellar', dy: -0.62 },
             // Детали у статусного загона (rl_corral_east): поилка у северной стенки, коновязь под навесом, бочка и ящик в углу

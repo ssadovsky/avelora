@@ -35,6 +35,7 @@
     'use strict';
 
     const CONTAINER_REACH = 1.7;  // meters from the chest's edge at which it can be opened
+    const NEAR_LOAD_R = 45;       // м: пропы ближе ждёт экран загрузки, остальные подгружаются уже в игре (_drainBgTasks)
     const PICKUP_RANGE = 1.6;     // meters (2D) — auto pickup distance
     const MAX_PILE_VISUAL = 8;    // never draw more than this many models per pile
     const MIN_NAV_OBSTACLE = 0.55; // nav cells are 0.75 m — smaller radii might block no cell at all
@@ -194,6 +195,7 @@
 
             const spPos = (game && game.pendingSpawn) || (location.spawns && location.spawns.default) || location.playerSpawn || { x: 0, z: 0 };
             const sx = spPos.x || 0, sz = spPos.z || 0;
+            this._spawnX = sx; this._spawnZ = sz;
             const jobs = [];
             this.bgTasks = [];
             this.buildBridges();
@@ -203,7 +205,7 @@
             (location.props || []).forEach(p => {
                 if (_np !== null && (!_npSet || _npSet.has(p.prop))) return;
                 const dx = (p.x || 0) - sx, dz = (p.z || 0) - sz;
-                const isFar = !location.isDungeon && (dx * dx + dz * dz > 105 * 105);
+                const isFar = !location.isDungeon && (dx * dx + dz * dz > NEAR_LOAD_R * NEAR_LOAD_R);   // дальнее догружается после входа, от ближнего к дальнему
                 const job = this.buildProp(p, isFar);
                 if (job) jobs.push(job);
             });
@@ -218,7 +220,7 @@
         }
 
         async _drainBgTasks() {
-            const tasks = this.bgTasks.slice();
+            const tasks = this.bgTasks.slice().sort((a, b) => (a.d2 || 0) - (b.d2 || 0));
             this.bgTasks.length = 0;
             for (let i = 0; i < tasks.length; i += 2) {
                 if (this.disposed) return;
@@ -482,6 +484,7 @@
                 return rec;
             });
             if (isFar) {
+                loadAndPlace.d2 = (p.x - this._spawnX) ** 2 + (p.z - this._spawnZ) ** 2;
                 this.bgTasks.push(loadAndPlace);
                 return null;
             }

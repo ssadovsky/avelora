@@ -257,7 +257,7 @@
                     if (killedAt !== null && this.state) this.state.clearKilled(location.id, sp.id);
                 }
                 const dx = (sp.x || 0) - sx, dz = (sp.z || 0) - sz;
-                if (!location.isDungeon && (dx * dx + dz * dz > 100 * 100)) {
+                if (!location.isDungeon && (dx * dx + dz * dz > 45 * 45)) {
                     farRecs.push(rec);
                 } else {
                     jobs.push(this.spawn(rec, false));
