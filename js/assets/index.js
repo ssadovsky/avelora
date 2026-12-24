@@ -236,7 +236,6 @@ window.AVELORA_ASSET_INDEX = {
   "props/post_pointed_b": ["m/props__post_pointed_b.js", "eab6d08e5a"],
   "props/post_stump_rope": ["m/props__post_stump_rope.js", "9bf85c6553"],
   "props/post_tall_rope": ["m/props__post_tall_rope.js", "f0408a0757"],
-  "props/rune_chapel": ["m/props__rune_chapel.js", "56f40fea3d"],
   "props/rune_portal": ["m/props__rune_portal.js", "e51a1d387f"],
   "props/runestone_gate": ["m/props__runestone_gate.js", "11ed5b6c05"],
   "props/sapphire_academy": ["m/props__sapphire_academy.js", "9d30188732"],

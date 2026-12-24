@@ -3641,7 +3641,7 @@ class AveloraGame {
             // (в обычных локациях можно задать коробку cameraBounds)
             const dng = this.dungeon && this.dungeon.constrainCamera ? this.dungeon : null;
             const headPt = { x: this.cameraTarget.x, y: this.cameraTarget.y + 1.4, z: this.cameraTarget.z };
-            const wantCam = { x: cx, y: cy, z: cz };
+            const wantCam = { x: cx, y: cy, z: cz }, rawX = cx, rawY = cy, rawZ = cz;
             const outdoor = !dng && this.terrain && !(this.location && this.location.isDungeon);
             if (dng) {
                 dng.constrainCamera(wantCam, headPt);
@@ -3660,11 +3660,18 @@ class AveloraGame {
                 this.camera.position.set(cx, cy, cz);
             } else {
                 // Быстрее подтягиваем камеру, если она упирается в стену (без «проезда» сквозь камень)
-                if (!this._camLerpTmp) this._camLerpTmp = new THREE.Vector3();
+                if (!this._camLerpTmp) { this._camLerpTmp = new THREE.Vector3(); this._camPrev = new THREE.Vector3(); this._camRest = { x: 0, y: 0, z: 0, hx: 0, hy: 0, hz: 0 }; }
+                this._camPrev.copy(this.camera.position);
                 this.camera.position.lerp(this._camLerpTmp.set(cx, cy, cz), 0.12);
                 if (dng || outdoor) {
                     const cp = { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z };
                     if (dng) dng.constrainCamera(cp, headPt); else this.constrainCameraOutdoor(cp, headPt, false);
+                    // Герой стоит и камеру не крутят, а доводка упирается в стену: каждый кадр вперёд и обратно — дрожь.
+                    // Шаг, который отбрасывает камеру дальше от цели, чем она была, не принимаем: остаёмся на прошлом (уже проверенном) месте. В подвале не применяется.
+                    const rs = this._camRest, pv = this._camPrev;
+                    const still = Math.abs(rs.x - rawX) + Math.abs(rs.y - rawY) + Math.abs(rs.z - rawZ) + Math.abs(rs.hx - headPt.x) + Math.abs(rs.hy - headPt.y) + Math.abs(rs.hz - headPt.z) < 0.004;
+                    rs.x = rawX; rs.y = rawY; rs.z = rawZ; rs.hx = headPt.x; rs.hy = headPt.y; rs.hz = headPt.z;
+                    if (still && !dng && !(this.cellars && this.cellars.some(c => c.below)) && Math.hypot(cp.x - cx, cp.y - cy, cp.z - cz) > Math.hypot(pv.x - cx, pv.y - cy, pv.z - cz) + 0.002) { cp.x = pv.x; cp.y = pv.y; cp.z = pv.z; }
                     this.camera.position.set(cp.x, cp.y, cp.z);
                 }
             }
