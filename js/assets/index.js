@@ -123,7 +123,7 @@ window.AVELORA_ASSET_INDEX = {
   "npcs/ironbeard": ["m/npcs__ironbeard.js", "893002ddc1"],
   "npcs/lirael": ["m/npcs__lirael.js", "ed4c4485e9"],
   "npcs/malakar": ["m/npcs__malakar.js", "631b89c513"],
-  "npcs/seamstress": ["m/npcs__seamstress.js", "e3b814fc2e"],
+  "npcs/seamstress": ["m/npcs__seamstress.js", "53434b3f77"],
   "npcs/village_tailor": ["m/npcs__village_tailor.js", "c1817e8520"],
   "npcs/warrior_mentor": ["m/npcs__warrior_mentor.js", "154f21b3af"],
   "ore_boulder_a": ["m/ore_boulder_a.js", "590b8dd475"],
