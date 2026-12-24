@@ -512,7 +512,7 @@
 
     function sharedMaterials() {
         if (SHARED) { SHARED.refs++; return SHARED; }
-        const T = { stone: makeStoneTex(), marble: makeMarbleTex(), wood: makeWoodTex(), slate: makeSlateTex(), plaster: makePlasterTex(), deck: makeDeckTex(), sign: makeSignTex(), gatePanel: makeGatePanelTex(), gateSign: makeGateSignTex(), chGlass: makeChapelGlassTex(), chRose: makeChapelRoseTex(), chBanner: makeChapelBannerTex(), ofSign: makeOfficeSignTex(), fbanner: makeFortBannerTex(), flat: makeFortLatticeTex(false), flatw: makeFortLatticeTex(true), stSign: makeCraftSignTex('shoe'), fgSign: makeCraftSignTex('anvil'), tlSign: makeCraftSignTex('thread') };
+        const T = { stone: makeStoneTex(), marble: makeMarbleTex(), wood: makeWoodTex(), slate: makeSlateTex(), plaster: makePlasterTex(), deck: makeDeckTex(), sign: makeSignTex(), gatePanel: makeGatePanelTex(), gateSign: makeGateSignTex(), chGlass: makeChapelGlassTex(), chRose: makeChapelRoseTex(), chBanner: makeChapelBannerTex(), ofSign: makeOfficeSignTex(), fbanner: makeFortBannerTex(), flat: makeFortLatticeTex(false), flatw: makeFortLatticeTex(true), stSign: makeCraftSignTex('shoe'), fgSign: makeCraftSignTex('anvil'), tlSign: makeCraftSignTex('thread'), acGlass: makeAcademyGlassTex(2), acGlassB: makeAcademyGlassTex(3) };
         const std = (map, bump, o) => new THREE.MeshStandardMaterial(Object.assign({ map, bumpMap: bump || null, bumpScale: bump ? 2.2 : 0, roughness: 0.92, metalness: 0, vertexColors: true }, o || {}));
         SHARED = {
             refs: 1, tex: T,
@@ -543,6 +543,8 @@
                 stSign: new THREE.MeshStandardMaterial({ map: T.stSign.map, roughness: 0.85, metalness: 0, vertexColors: true }),
                 fgSign: new THREE.MeshStandardMaterial({ map: T.fgSign.map, roughness: 0.85, metalness: 0, vertexColors: true }),
                 tlSign: new THREE.MeshStandardMaterial({ map: T.tlSign.map, roughness: 0.85, metalness: 0, vertexColors: true }),
+                acGlass: new THREE.MeshStandardMaterial({ map: T.acGlass.map, alphaTest: 0.5, roughness: 0.3, metalness: 0, vertexColors: true, emissive: 0xffffff, emissiveMap: T.acGlass.map, emissiveIntensity: 0.4 }),
+                acGlassB: new THREE.MeshStandardMaterial({ map: T.acGlassB.map, alphaTest: 0.5, roughness: 0.3, metalness: 0, vertexColors: true, emissive: 0xffffff, emissiveMap: T.acGlassB.map, emissiveIntensity: 0.4 }),
                 flat: new THREE.MeshStandardMaterial({ map: T.flat.map, roughness: 0.35, metalness: 0, vertexColors: true }),
                 flatw: new THREE.MeshStandardMaterial({ map: T.flatw.map, roughness: 0.4, metalness: 0, vertexColors: true, emissive: 0xffffff, emissiveMap: T.flatw.map, emissiveIntensity: 0.45 })
             }
@@ -3387,6 +3389,192 @@
         return { rects: [R(-9.3, -3.4, -5.45, 5.15), R(-3.6, 9.3, -5.15, 2.6), R(-3.5, -1.7, 2.4, 3.15), R(-0.45, 3.25, 2.4, 4.95)], platform: null, w: 18.6, d: 11.4, h: 11.2 };
     }
 
+    // ------------------------------------------------------------------ академия магии (2026-12-24): замена Meshy sapphire_academy
+    /** Витраж академии: стрельчатое окно, вне арки прозрачно. n — число створок (2 — обычное, 3 — большое над балконом); ромбы в свинце, сверху синее стекло, снизу тёплый свет. */
+    function makeAcademyGlassTex(n) {
+        const k = n > 2 ? 2 : 1, W = 256 * k, H = 512 * k, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), rnd = mulberry32(20 + n);
+        const arch = (i) => { const x0 = i, x1 = W - i, ys = i + 0.75 * (x1 - x0), q = 0.55 * (ys - i); g.beginPath(); g.moveTo(x0, H - i); g.lineTo(x0, ys); g.quadraticCurveTo(x0, ys - q, W / 2, i); g.quadraticCurveTo(x1, ys - q, x1, ys); g.lineTo(x1, H - i); g.closePath(); };
+        arch(4 * k); g.fillStyle = '#3a2412'; g.fill(); g.save(); arch(13 * k); g.clip();
+        const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#2b5fd6'); gr.addColorStop(0.3, '#4f82e6'); gr.addColorStop(0.5, '#a9b4dc'); gr.addColorStop(0.68, '#f0c878'); gr.addColorStop(1, '#d9983c'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+        const d = 32, dh = 44; g.lineWidth = 2.2; g.strokeStyle = 'rgba(30,24,30,0.85)';
+        for (let y = -dh, j = 0; y < H + dh; y += dh / 2, j++) for (let x = (j % 2) * d / 2 - d; x < W + d; x += d) { g.beginPath(); g.moveTo(x, y - dh / 2); g.lineTo(x + d / 2, y); g.lineTo(x, y + dh / 2); g.lineTo(x - d / 2, y); g.closePath(); const q = rnd(); g.fillStyle = q < 0.12 ? 'rgba(150,120,220,0.35)' : q < 0.24 ? 'rgba(255,240,200,0.3)' : `rgba(20,40,110,${(rnd() * 0.2).toFixed(2)})`; g.fill(); g.stroke(); }
+        const ys = 0.75 * W, lw = W / n, bar = (w, col) => {   // переплёт: средники, малые стрельчатые арки, поперечина, ромб в вершине
+            g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round';
+            for (let i = 1; i < n; i++) { g.beginPath(); g.moveTo(i * lw, ys * 0.98); g.lineTo(i * lw, H); g.stroke(); }
+            for (let i = 0; i < n; i++) { const a = i * lw, m = a + lw / 2, t = ys - lw * (n > 2 && i === 1 ? 1.05 : 0.8); g.beginPath(); g.moveTo(a, ys); g.quadraticCurveTo(a, t + (ys - t) * 0.45, m, t); g.quadraticCurveTo(a + lw, t + (ys - t) * 0.45, a + lw, ys); g.stroke(); }
+            const y = ys + (H - ys) * 0.52; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+            const cy = ys * (n > 2 ? 0.3 : 0.36), q = W * 0.085; g.beginPath(); g.moveTo(W / 2, cy - q * 1.5); g.lineTo(W / 2 + q, cy); g.lineTo(W / 2, cy + q * 1.5); g.lineTo(W / 2 - q, cy); g.closePath(); if (w > 9 * k) { g.save(); g.fillStyle = '#ffe3a0'; g.fill(); g.restore(); } g.stroke();
+        };
+        bar(11 * k, '#3a2412'); bar(5 * k, '#7a5128'); g.restore();
+        return chapelTex(c);
+    }
+    /**
+     * academy: двухэтажная академия с синими крышами. Фасад +Z: по центру (x = PX) двери, балкон, большой витраж в щипце; по бокам от него башенки со знамёнами,
+     * слева арочная галерея, справа на углу восьмигранная башня. Нижний этаж шире верхнего — между ними пояс черепицы. Без цветов, фонарей и золотых шпилей.
+     * PX = 1.3 — середина ступеней: перед ними стоит магистр Элисандра (npc_academy_mage). Габарит держать внутри camBoxes подвала (|z| ≤ 6.4, |x| ≤ 9.5, y ≤ 12).
+     */
+    function buildAcademy(B, cfg) {
+        const K = craftKit(B), { face, frus, bar, wood, plate, flag, roof, plank, hip, IR } = K;
+        const ST = 'mstone', S1 = { uv: 0.851, t: [0.86, 0.87, 0.9] }, S2 = { uv: 0.851, t: [1.04, 1.02, 0.98] }, SD = { uv: 0.851, t: [0.7, 0.71, 0.75] }, PL = 'mplinth', P1 = { uv: 0.303, t: 1.75 }, P2 = { uv: 0.303, t: 2.05 };
+        const PX = 1.3, YB = 0.9, YL = 4.3, YT = 7.35, YR = 9.75, U = Math.PI / 2;
+        const L = { x0: -8.2, x1: 8.0, z0: -5.3, z1: 2.3 }, H = { x0: -7.6, x1: 7.4, z0: -4.7, z1: 1.7 }, CZ = (H.z0 + H.z1) / 2;
+        const box = (x0, x1, y0, y1, z0, z1, o, m) => B.box(m || ST, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, Object.assign({}, o || S1));
+        // ---------- инструменты: стрельчатая дуга (та же кривая, что на стекле chGlass), окно, восьмигранник
+        const arc = (hw, r, n) => { const p = []; for (let i = -n; i <= n; i++) { const t = 1 - Math.abs(i) / n; p.push([Math.sign(i) * hw * (1 - t * t), r * (1.1 * t * (1 - t) + t * t)]); } return p; };
+        const arcBars = (mat, x, ys, z, hw, r, n, w, t, o) => { const p = arc(hw, r, n); for (let i = 0; i < 2 * n; i++) { const a = p[i], b = p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), e = 0.035 / l, q = z + (i % 2) * 0.006 + (i < n ? 0 : 0.003), A = [x + a[0] - (b[0] - a[0]) * e, ys + a[1] - (b[1] - a[1]) * e, q], C = [x + b[0] + (b[0] - a[0]) * e, ys + b[1] + (b[1] - a[1]) * e, q]; mat === 'mbeam' ? wood(A, C, w, t, 1.05) : bar(mat, A, C, w, t, Object.assign({ ch: 0.03 }, o)); } };
+        /** Стрельчатое окно на грани +Z рамки: yb — низ стекла. */
+        const gwin = (x, yb, z, w, h, f, mat) => {
+            f = f || 0.15; const r = h * 0.371, ys = yb + h - r;
+            B.sign(mat || 'acGlass', x, yb + h / 2, z + 0.045, w, h);
+            for (const s of [-1, 1]) wood([x + s * (w / 2 + f / 2 - 0.02), yb - 0.05, z + 0.06], [x + s * (w / 2 + f / 2 - 0.02), ys + 0.04, z + 0.06], f, 0.17, 1.05);
+            arcBars('mbeam', x, ys, z + 0.058, w / 2 + f / 2 - 0.02, r + f * 0.55, 3, 0.17, f);
+            wood([x - w / 2 - f - 0.1, yb - 0.08, z + 0.09], [x + w / 2 + f + 0.1, yb - 0.08, z + 0.09], 0.24, 0.16, 1.12);
+        };
+        const RT = 1 / Math.cos(Math.PI / 8), V8 = (x, z, a, k) => { const q = (k + 0.5) * Math.PI / 4; return [x + Math.sin(q) * a * RT, z + Math.cos(q) * a * RT]; };   // грань k смотрит на угол k·45° от +Z к +X, вершины k−1 и k
+        const oct = (mat, x, z, y0, h, a0, a1, o, cap) => { const lo = [], hi = []; for (let k = 0; k < 8; k++) { const p = V8(x, z, a0, k), q = V8(x, z, a1, k); lo.push([p[0], y0, p[1]]); hi.push([q[0], y0 + h, q[1]]); } for (let k = 0; k < 8; k++) { const j = (k + 7) % 8; face(mat, [lo[j], lo[k], hi[k], hi[j]], [x, y0 + h / 2, z], o); } if (cap & 1) face(mat, hi, [x, y0, z], o); if (cap & 2) face(mat, lo, [x, y0 + h, z], o); };
+        const ring8 = (x, z, a, y, w, t, k, ks) => { for (const i of ks || [0, 1, 2, 3, 4, 5, 6, 7]) { const p = V8(x, z, a, (i + 7) % 8), q = V8(x, z, a, i); wood([p[0], y + (i % 2) * 0.008, p[1]], [q[0], y + (i % 2) * 0.008, q[1]], w, t, k); } };
+        /** Восьмигранный шатёр с вогнутыми скатами и деревянной маковкой. */
+        const spire = (x, z, a, yE, yA) => {
+            const ym = yE + (yA - yE) * 0.4; oct('slate', x, z, yE, ym - yE, a, a * 0.55, {}); oct('slate', x, z, ym, yA - ym, a * 0.55, 0.07, {});
+            for (let k = 0; k < 8; k++) { const p = V8(x, z, a, k), q = V8(x, z, a * 0.55, k), r = V8(x, z, 0.08, k); wood([p[0], yE + 0.02, p[1]], [q[0], ym + 0.02, q[1]], 0.13, 0.12, 1.0); wood([q[0], ym + 0.02, q[1]], [r[0], yA + 0.02, r[1]], 0.13, 0.12, 1.0); }
+            ring8(x, z, a - 0.02, yE - 0.05, 0.16, 0.2, 1.08); const u = []; for (let k = 0; k < 8; k++) { const p = V8(x, z, a - 0.04, k); u.push([p[0], yE - 0.1, p[1]]); } face('mbeam', u, [x, yE + 2, z], { t: 0.55, uv: 1.36 });
+            oct('mbeam', x, z, yA - 0.16, 0.2, 0.2, 0.17, { t: 1.1, uv: 1.36 }, 3); oct('mbeam', x, z, yA + 0.04, 0.42, 0.13, 0.03, { t: 1.0, uv: 1.36 }, 1);
+        };
+        /** Стена этажа: стойки xs, обвязки, окна в пролётах, кронштейны; всё на грани +Z рамки. */
+        const wall = (z, xs, y0, y1, xa, xb, W, o) => {
+            o = o || {}; for (const x of xs) { wood([x, y0, z + 0.05], [x, y1, z + 0.05], 0.26, 0.22, 1.08); if (o.br) { wood([x, y1 - 0.75, z + 0.1], [x, y1 - 0.06, z + o.br], 0.18, 0.18, 1.05); } }
+            wood([xa, y1 - 0.12, z + 0.075], [xb, y1 - 0.12, z + 0.075], 0.22, 0.26, 1.12); wood([xa, y0 + 0.12, z + 0.075], [xb, y0 + 0.12, z + 0.075], 0.22, 0.24, 1.12);
+            if (o.band) { wood([xa, y0 + 0.62, z + 0.06], [xb, y0 + 0.62, z + 0.06], 0.18, 0.16, 1.08); for (let i = 0; i < xs.length - 1; i++) { const a = xs[i], b = xs[i + 1], m = (a + b) / 2; for (const [p, q] of [[a, (a + m) / 2], [m, (a + m) / 2], [m, (m + b) / 2], [b, (m + b) / 2]]) wood([p, y0 + 0.18, z + 0.03], [q, y0 + 0.6, z + 0.03 + (p > q ? 0.006 : 0)], 0.12, 0.1, 1.0); } }
+            if (W) for (let i = 0; i < xs.length - 1; i++) gwin((xs[i] + xs[i + 1]) / 2, W.y, z, W.w, W.h);
+        };
+        const split = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+        // ---------- корпус: цоколь, нижний этаж (слева впереди — галерея), верхний этаж
+        const TX = 6.45, TZ = 0.9, TL = 1.95, TU = 1.72, GX = -1.9, GZ = 0.7;   // галерея: x до GX, стена в глубине на GZ
+        for (const [xb, zb] of [[TX, L.z1], [L.x1, TZ]]) { box(xb === TX ? L.x0 - 0.14 : TX, xb + (xb === TX ? 0 : 0.14), -0.4, YB, L.z0 - 0.14, zb + (xb === TX ? 0.14 : 0), SD); box(xb === TX ? L.x0 - 0.2 : TX, xb + (xb === TX ? 0 : 0.2), YB - 0.14, YB + 0.02, L.z0 - 0.2, zb + (xb === TX ? 0.2 : 0), Object.assign({ bottom: true }, P1), PL); }
+        box(L.x0, L.x1, YB, YL, L.z0, GZ); box(GX, TX, YB, YL, GZ, L.z1); box(H.x0, H.x1, YL - 0.1, YT, H.z0, H.z1, Object.assign({ bottom: true }, S2));
+        // пояс нижних крыш вокруг корпуса
+        const SO = 0.55, yW = 4.98, yO = 4.08, IN = H, OU = { x0: L.x0 - SO, x1: L.x1 + SO, z0: L.z0 - SO, z1: L.z1 + SO };
+        const ringRoof = () => {
+            const c = (r, y) => [[r.x0, y, r.z1], [r.x1, y, r.z1], [r.x1, y, r.z0], [r.x0, y, r.z0]], a = c(IN, yW), b = c(OU, yO), e = c(OU, yO - 0.1);
+            // передняя полоса кончается под башней (x = TX), правая начинается за ней (z = TZ): угол пояса не выходит из восьмигранника
+            const cut = (p, i, j) => { const q = p.slice(); if (i === 0 && j === 1) q[0] = TX; if (i === 1 && j === 0) q[2] = TZ; return q; };
+            for (let i = 0; i < 4; i++) {
+                const j = (i + 1) % 4, P = r => [cut(r[i], i, 0), cut(r[j], i, 1)], A = P(a), Bo = P(b), Eo = P(e), up = p => [p[0], p[1] - 0.16, p[2]], w = i % 2 * 0.012;
+                face('slate', [Bo[0], Bo[1], A[1], A[0]], [0, 0, CZ]); face('mbeam', [Eo[0], Eo[1], up(A[1]), up(A[0])], [0, 20, CZ], { t: 0.5, uv: 1.36 }); if (i !== 1) wood(b[i], a[i], 0.2, 0.16, 1.05);
+                wood([Bo[0][0], yO - 0.07, Bo[0][2]], [Bo[1][0], yO - 0.07, Bo[1][2]], 0.15, 0.2 + w, 1.08); wood([A[0][0], yW + 0.02, A[0][2]], [A[1][0], yW + 0.02, A[1][2]], 0.2, 0.17 + w, 1.08);
+            }
+        }; ringRoof();
+        // главная крыша: вальмовая, конёк вдоль X
+        const EO = 0.62, yE = 7.3, E = { x0: H.x0 - EO, x1: H.x1 + EO, z0: H.z0 - EO, z1: H.z1 + EO }, r0 = E.x0 + 2.9, r1 = E.x1 - 2.9;
+        {
+            const c = [[E.x0, yE, E.z1], [E.x1, yE, E.z1], [E.x1, yE, E.z0], [E.x0, yE, E.z0]], P = [r0, YR, CZ], Q = [r1, YR, CZ], ins = [0, 5, CZ];
+            face('slate', [c[0], c[1], Q, P], ins); face('slate', [c[2], c[3], P, Q], ins); face('slate', [c[1], c[2], Q], ins); face('slate', [c[3], c[0], P], ins);
+            face('mbeam', c.map(p => [p[0], yE - 0.12, p[2]]), [0, 20, CZ], { t: 0.5, uv: 1.36 });
+            [[c[0], P], [c[1], Q], [c[2], Q], [c[3], P]].forEach(([a, b]) => wood([a[0], a[1] + 0.02, a[2]], [b[0], b[1] + 0.02, b[2]], 0.22, 0.16, 1.05)); wood([r0 - 0.1, YR + 0.04, CZ], [r1 + 0.1, YR + 0.04, CZ], 0.3, 0.2, 1.02);
+            for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; wood([a[0], yE - 0.07, a[2]], [b[0], yE - 0.07, b[2]], 0.16, 0.22 + (i % 2) * 0.012, 1.08); }
+            for (const x of [r0, r1]) { oct('mbeam', x, CZ, YR - 0.08, 0.26, 0.24, 0.2, { t: 1.1, uv: 1.36 }, 3); oct('mbeam', x, CZ, YR + 0.18, 0.42, 0.15, 0.03, { t: 1.0, uv: 1.36 }, 1); }
+        }
+        // ---------- каркас и окна: тыл, торцы, фасад слева
+        const W1 = { y: 1.5, w: 0.92, h: 1.95 }, W2 = { y: 5.35, w: 0.88, h: 1.6 };
+        B.frame({ x: 0, z: 0, yaw: Math.PI }, () => {
+            wall(-L.z0, split(-L.x1 + 0.13, -L.x0 - 0.13, 6), YB, YL - 0.2, -L.x1 - 0.06, -L.x0 + 0.06, W1); wall(-H.z0, split(-H.x1 + 0.13, -H.x0 - 0.13, 6), YL + 0.6, YT, -H.x1 - 0.06, -H.x0 + 0.06, Object.assign({}, W2, { y: 5.62, h: 1.42 }), { band: false, br: 0.5 });
+        });
+        B.frame({ x: 0, z: 0, yaw: -U }, () => {   // левый торец: локальная X = мировая Z
+            wall(-L.x0, split(L.z0 + 0.13, GZ - 0.13, 2), YB, YL - 0.2, L.z0 - 0.06, GZ + 0.06, W1); wall(-H.x0, split(H.z0 + 0.13, H.z1 - 0.13, 3), YL + 0.6, YT, H.z0 - 0.06, H.z1 + 0.06, { y: 5.62, w: 0.88, h: 1.42 }, { br: 0.5 });
+        });
+        B.frame({ x: 0, z: 0, yaw: U }, () => {    // правый торец до башни: локальная X = −мировая Z
+            wall(L.x1, split(1.12, -L.z0 - 0.13, 2), YB, YL - 0.2, 0.9, -L.z0 + 0.06, W1); wall(H.x1, split(0.95, -H.z0 - 0.13, 2), YL + 0.6, YT, 0.8, -H.z0 + 0.06, { y: 5.62, w: 0.88, h: 1.42 }, { br: 0.5 });
+        });
+        B.frame({ x: 0, z: 0, yaw: 0 }, () => {
+            wall(H.z1, split(H.x0 + 0.13, -2.55, 2), YL + 0.6, YT, H.x0 - 0.06, -2.3, { y: 5.62, w: 1.0, h: 1.42 }, { br: 0.5 });
+            wall(GZ, split(L.x0 + 0.13, GX - 0.2, 3), YB, YL - 0.2, L.x0 - 0.02, GX, W1);   // стена в глубине галереи
+        });
+        // ---------- арочная галерея: колонны на тумбах, арки из камня с деревянной дугой, перила
+        const GF = 2.12, xs = split(L.x0 + 0.2, -2.4, 3), gy = 2.55, gr = 0.95, gt = YL - 0.18;
+        const pier = (x, z) => { frus(PL, x, z, YB - 0.05, 0.62, 0.46, 0.46, 0.42, 0.42, P2); oct(ST, x, z, YB + 0.55, gy - YB - 0.75, 0.155, 0.135, S2); frus(PL, x, z, gy - 0.22, 0.24, 0.3, 0.3, 0.46, 0.46, Object.assign({ bottom: true }, P2)); };
+        const arcade = (xa, xb, z) => {   // арка в стенке толщиной 0.3 между осями колонн
+            const xc = (xa + xb) / 2, hw = (xb - xa) / 2 - 0.2, p = arc(hw, gr, 4), d = 0.15, ins = [xc, gy + 0.2, z];
+            for (const s of [-1, 1]) {
+                for (let i = 0; i < 8; i++) face(ST, [[xc + p[i][0], gy + p[i][1], z + s * d], [xc + p[i + 1][0], gy + p[i + 1][1], z + s * d], [xc + p[i + 1][0], gt, z + s * d], [xc + p[i][0], gt, z + s * d]], ins, S2);
+                for (const q of [-1, 1]) face(ST, [[xc + q * hw, gy, z + s * d], [xc + q * (hw + 0.2), gy, z + s * d], [xc + q * (hw + 0.2), gt, z + s * d], [xc + q * hw, gt, z + s * d]], ins, S2);
+            }
+            for (let i = 0; i < 8; i++) face(ST, [[xc + p[i][0], gy + p[i][1], z - d], [xc + p[i][0], gy + p[i][1], z + d], [xc + p[i + 1][0], gy + p[i + 1][1], z + d], [xc + p[i + 1][0], gy + p[i + 1][1], z - d]], [xc, gy + 5, z], SD);
+            arcBars('mbeam', xc, gy, z + d + 0.03, hw + 0.06, gr + 0.07, 4, 0.12, 0.15);
+            for (const y of [1.18, 1.72]) wood([xa + 0.18, y, z], [xb - 0.18, y, z], 0.14, 0.12, 1.08); const n = Math.max(2, Math.round((xb - xa - 0.4) / 0.27)); for (let i = 0; i < n; i++) { const x = xa + 0.2 + (xb - xa - 0.4) * (i + 0.5) / n; wood([x, 1.2, z], [x, 1.7, z], 0.085, 0.085, 1.0); }
+        };
+        for (const x of xs) pier(x, GF);
+        for (let i = 0; i < 3; i++) arcade(xs[i], xs[i + 1], GF);
+        wood([L.x0 - 0.06, gt - 0.02, GF + 0.02], [GX, gt - 0.02, GF + 0.02], 0.36, 0.26, 1.12); for (const x of xs) { wood([x, gy + 0.05, GF + 0.17], [x, gt, GF + 0.17], 0.24, 0.12, 1.08); }
+        B.frame({ x: 0, z: 0, yaw: -U }, () => { arcade(GZ + 0.05, GF, -xs[0]); wood([GZ - 0.02, gt - 0.03, -xs[0] + 0.02], [GF + 0.16, gt - 0.03, -xs[0] + 0.02], 0.36, 0.24, 1.1); });
+        face('mbeam', [[L.x0, YL - 0.12, GZ], [GX, YL - 0.12, GZ], [GX, YL - 0.12, L.z1 + 0.1], [L.x0, YL - 0.12, L.z1 + 0.1]], [-5, 20, 1], { t: 0.6, uv: 1.36 });   // потолок галереи
+        // ---------- восьмигранная башня на правом углу
+        oct(ST, TX, TZ, -0.4, YB + 0.4, TL + 0.14, TL + 0.14, SD); oct(PL, TX, TZ, YB - 0.14, 0.17, TL + 0.21, TL + 0.21, P1, 3); oct(ST, TX, TZ, YB, YL + 0.2 - YB, TL, TL, S1); oct(ST, TX, TZ, YL, YT + 0.1 - YL, TU, TU, S2);
+        const FK = [0, 1, 2, 3, 7];   // видимые грани: перед, право, диагонали
+        const so = TL + 0.5; oct('slate', TX, TZ, yO + 0.02, yW - yO + 0.03, so, TU, {}); { const u = []; for (let k = 0; k < 8; k++) { const p = V8(TX, TZ, so - 0.03, k); u.push([p[0], yO - 0.06, p[1]]); } face('mbeam', u, [TX, 20, TZ], { t: 0.5, uv: 1.36 }); }
+        ring8(TX, TZ, so - 0.02, yO - 0.05, 0.15, 0.19, 1.08, FK); ring8(TX, TZ, TU + 0.05, yW + 0.09, 0.2, 0.2, 1.1, FK);
+        for (let k = 0; k < 8; k++) {
+            const p = V8(TX, TZ, so, k), q = V8(TX, TZ, TU, k), c = V8(TX, TZ, TL + 0.01, k), u = V8(TX, TZ, TU + 0.01, k); if (k > 3 && k < 6) continue;
+            wood([p[0], yO + 0.04, p[1]], [q[0], yW + 0.07, q[1]], 0.13, 0.12, 1.02); wood([c[0], YB, c[1]], [c[0], YL - 0.15, c[1]], 0.27, 0.27, 1.08); wood([u[0], yW, u[1]], [u[0], YT, u[1]], 0.25, 0.25, 1.08);
+        }
+        for (const k of FK) B.frame({ x: TX, z: TZ, yaw: k * Math.PI / 4 }, () => {
+            const h1 = TL * Math.tan(Math.PI / 8), h2 = TU * Math.tan(Math.PI / 8), e = (k % 2) * 0.008;
+            wood([-h1 - 0.03, YB + 0.13 + e, TL + 0.06], [h1 + 0.03, YB + 0.13 + e, TL + 0.06], 0.2, 0.22, 1.12); wood([-h1 - 0.03, YL - 0.33 + e, TL + 0.06], [h1 + 0.03, YL - 0.33 + e, TL + 0.06], 0.2, 0.24, 1.12); gwin(0, 1.5, TL, 0.8, 1.95, 0.14);
+            wood([-h2 - 0.03, YT - 0.14 + e, TU + 0.06], [h2 + 0.03, YT - 0.14 + e, TU + 0.06], 0.2, 0.26, 1.12); gwin(0, 5.5, TU, 0.72, 1.45, 0.13);
+            for (const s of [-1, 1]) wood([s * (h2 - 0.02), YT - 0.7, TU + 0.1], [s * (h2 + 0.12), YT + 0.02, TU + 0.42], 0.14, 0.16, 1.05);
+        });
+        spire(TX, TZ, TU + 0.58, YT + 0.12, 10.6);
+        // ---------- средняя часть: выступ с дверями, щипец с большим витражом
+        const CW = 1.95, ZF = 3.0, GE = 7.4, GR = 9.86, GRUN = 2.35;
+        box(PX - CW, PX + CW, -0.4, YL + 0.3, 1.5, ZF, S1); box(PX - CW, PX + CW, YL + 0.3, GE + 0.1, 0.5, ZF, S2);
+        const sl = (GR - GE) / GRUN; face(ST, [[PX - CW, GE + 0.1, ZF], [PX + CW, GE + 0.1, ZF], [PX + CW, GR - 0.22 - CW * sl + 0.1, ZF], [PX, GR - 0.22, ZF], [PX - CW, GR - 0.22 - CW * sl + 0.1, ZF]], [PX, 7, 0], S2);
+        B.frame({ x: 0, z: 0, yaw: -U }, () => roof({ c: -PX, x0: CZ, x1: ZF + 0.72, run: GRUN, yE: GE, yR: GR, e1: true, tails: false }));
+        gwin(PX, 5.3, ZF, 1.9, 3.3, 0.2, 'acGlassB'); arcBars(ST, PX, 5.3 + 3.3 * 0.629, ZF + 0.03, 1.24, 1.5, 5, 0.16, 0.24, Object.assign({}, S2, { t: 1.2 }));
+        for (const s of [-1, 1]) { bar(ST, [PX + s * 1.24, 4.7, ZF + 0.03], [PX + s * 1.24, 7.42, ZF + 0.03], 0.24, 0.16, Object.assign({}, S2, { t: 1.2, ch: 0.03 })); wood([PX + s * 1.5, 7.1, ZF + 0.12], [PX + s * 1.5, 7.75, ZF + 0.62], 0.16, 0.18, 1.05); }
+        wood([PX - 0.78, 9.1, ZF + 0.46], [PX + 0.78, 9.1, ZF + 0.46], 0.18, 0.2, 1.1); wood([PX, 9.12, ZF + 0.46], [PX, GR - 0.3, ZF + 0.46], 0.2, 0.18, 1.06);
+        plate(PX, GR - 0.12, ZF + 0.92, 0.34, 0.4);
+        // башенка-фонарь на коньке
+        box(PX - 0.55, PX + 0.55, 9.2, 10.75, 0.0, 1.1, S1); box(PX - 0.64, PX + 0.64, 10.62, 10.78, -0.09, 1.19, Object.assign({ bottom: true }, P2), PL); hip(PX, 0.55, 0.78, 0.78, 10.86, 11.5, 0.05);
+        // боковые башенки со знамёнами
+        const TT = 0.92, TC = 2.42;
+        for (const s of [-1, 1]) {
+            const x = PX + s * 2.72;
+            box(x - TT - 0.02, x + TT + 0.02, -0.4, YL + 0.12, 1.2, TC + TT, S1); box(x - TT - 0.14, x + TT + 0.14, -0.4, YB, 1.2, TC + TT + 0.12, SD); box(x - TT - 0.2, x + TT + 0.2, YB - 0.14, YB + 0.035, 1.2, TC + TT + 0.18, Object.assign({ bottom: true }, P1), PL);
+            oct(ST, x, TC, YL + 0.1, YT + 0.1 - YL, TT, TT, S2); oct(PL, x, TC, YL - 0.02, 0.2, TT + 0.16, TT + 0.16, P2, 3); ring8(x, TC, TT + 0.05, YL + 0.36, 0.16, 0.2, 1.1);
+            for (let k = 0; k < 8; k++) { const u = V8(x, TC, TT + 0.005, k); wood([u[0], YL + 0.2, u[1]], [u[0], YT + 0.05, u[1]], 0.15, 0.15, 1.08); }
+            ring8(x, TC, TT + 0.05, YT - 0.1, 0.16, 0.22, 1.12); gwin(x, 5.25, TC + TT, 0.42, 1.7, 0.11);
+            B.frame({ x, z: TC, yaw: s * U / 2 }, () => gwin(0, 5.25, TT, 0.42, 1.7, 0.11));
+            spire(x, TC, TT + 0.42, YT + 0.12, 9.5);
+            flag(x, YL - 0.14, TC + TT + 0.22, 1.05, 2.6); for (const q of [-1, 1]) wood([x + q * 0.5, YL - 0.14, TC + TT - 0.05], [x + q * 0.5, YL - 0.14, TC + TT + 0.26], 0.08, 0.08, 1.0);
+        }
+        // ---------- двери: каменная арка, две створки из досок с коваными полосами
+        const DH = 1.02, DS = 2.5, DR = 1.22;
+        for (let i = 0; i < 10; i++) { const w = 2 * DH / 10, x = -DH + (i + 0.5) * w, t = Math.sqrt(Math.max(0, 1 - (Math.abs(x) + w / 2) / DH)), t2 = Math.sqrt(1 - Math.max(0, Math.abs(x) - w / 2) / DH), f = q => DS + DR * (1.1 * q * (1 - q) + q * q), a = f(x < 0 ? t : t2), b = f(x < 0 ? t2 : t), z = ZF + 0.05 + (i % 2) * 0.012; wood([PX + x, YB, z], [PX + x, Math.max(a, b), z], w - 0.008, 0.1, 0.82 + (i % 3) * 0.08, { ch: 0.012 }); }
+        wood([PX, YB, ZF + 0.12], [PX, DS + DR - 0.08, ZF + 0.12], 0.09, 0.08, 0.95);
+        for (const s of [-1, 1]) { for (const y of [1.35, 2.25, 2.95]) bar('raw', [PX + s * (y > 2.9 ? 0.86 : 0.98), y, ZF + 0.125], [PX + s * 0.2, y, ZF + 0.125], 0.05, 0.1, { t: IR, ch: 0.012 }); bar('raw', [PX + s * 0.16, 1.75, ZF + 0.16], [PX + s * 0.16, 2.1, ZF + 0.16], 0.05, 0.06, { t: IR, ch: 0.015 }); }
+        for (const [w, z, d, k] of [[0.17, ZF + 0.12, 0.26, 1.25], [0.42, ZF + 0.05, 0.16, 1.05]]) { for (const s of [-1, 1]) bar(ST, [PX + s * (DH + w - 0.07), YB, z], [PX + s * (DH + w - 0.07), DS + 0.03, z], 0.24, d, { uv: 0.851, t: k, ch: 0.03 }); arcBars(ST, PX, DS, z, DH + w - 0.07, DR + w - 0.03, 5, d, 0.24, { uv: 0.851, t: k }); }
+        // ---------- крыльцо, колонны и балкон
+        const PF = 4.5, BW = 1.86, SW = 1.5;
+        box(PX - BW - 0.1, PX + BW + 0.1, -0.4, YB - 0.1, ZF, PF, SD); box(PX - BW - 0.16, PX + BW + 0.16, YB - 0.14, YB + 0.05, ZF, PF + 0.05, Object.assign({ bottom: true }, P1), PL);
+        for (let i = 0; i < 5; i++) { const h = 0.79 - i * 0.158; box(PX - SW - 0.01 * i, PX + SW + 0.01 * i, -0.4, h, PF + 0.03 + i * 0.27, PF + 0.31 + i * 0.27, { uv: 0.303, t: 1.65 + (i % 2) * 0.15 }, PL); }
+        for (const s of [-1, 1]) {
+            const x = PX + s * 1.55, z = 4.02;
+            frus(PL, x, z, YB, 0.5, 0.66, 0.66, 0.56, 0.56, P2); oct(ST, x, z, YB + 0.48, 2.1, 0.24, 0.21, S2); oct(PL, x, z, 3.44, 0.14, 0.27, 0.27, P2, 3); frus(ST, x, z, 3.56, 0.66, 0.44, 0.44, 0.7, 0.7, Object.assign({ bottom: true }, S2));
+            wood([x, 3.45, z - 0.1], [x, 4.2, ZF + 0.1], 0.18, 0.2, 1.05); wood([x - s * 0.1, 3.6, z], [x - s * 0.72, 4.2, z], 0.18, 0.2, 1.05);
+            box(x - 0.31, x + 0.31, 4.5, 5.48, 3.97, 4.55, S2); box(x - 0.37, x + 0.37, 5.44, 5.58, 3.91, 4.61, Object.assign({ bottom: true }, P2), PL); oct(PL, x, 4.26, 5.57, 0.12, 0.17, 0.12, P2, 1); frus(PL, x, 4.26, 5.68, 0.34, 0.24, 0.24, 0.03, 0.03, Object.assign({ bottom: true }, P2));
+            // тумбы у ступеней с кристаллами
+            const qx = PX + s * 1.95, qz = 5.2;
+            box(qx - 0.45, qx + 0.45, -0.4, 0.32, qz - 0.55, qz + 0.55, SD); box(qx - 0.39, qx + 0.39, 0.3, 1.32, qz - 0.49, qz + 0.49, S1); box(qx - 0.47, qx + 0.47, 1.28, 1.44, qz - 0.57, qz + 0.57, Object.assign({ bottom: true }, P2), PL);
+            const CR = [0.008, 0.07, 0.34], C2 = [0.02, 0.15, 0.58]; oct('mbeam', qx, qz, 1.43, 0.1, 0.2, 0.15, { t: 0.9, uv: 1.36 }, 1);
+            B.frame({ x: qx, z: qz, yaw: Math.PI / 4 }, () => { frus('potion', 0, 0, 1.5, 0.24, 0.12, 0.12, 0.34, 0.34, { t: CR }); frus('potion', 0, 0, 1.74, 0.5, 0.34, 0.34, 0.01, 0.01, { t: C2 }); });
+        }
+        box(PX - BW - 0.06, PX + BW + 0.06, 4.24, 4.5, ZF - 0.1, 4.56, Object.assign({ bottom: true }, P2), PL); wood([PX - BW - 0.12, 4.3, 4.6], [PX + BW + 0.12, 4.3, 4.6], 0.2, 0.26, 1.12); for (const s of [-1, 1]) wood([PX + s * (BW + 0.08), 4.295, ZF], [PX + s * (BW + 0.08), 4.295, 4.62], 0.18, 0.24, 1.1);
+        for (let i = 0; i < 4; i++) wood([PX - 0.9 + i * 0.6, 4.16, ZF], [PX - 0.9 + i * 0.6, 4.16, 4.5], 0.15, 0.18, 1.0);
+        for (const y of [4.62, 5.34]) wood([PX - 1.3, y, 4.3], [PX + 1.3, y, 4.3], 0.17, 0.14, 1.1); for (let i = 0; i < 9; i++) { const x = PX - 1.08 + i * 0.27; oct('mbeam', x, 4.3, 4.68, 0.3, 0.035, 0.07, { t: 1.05, uv: 1.36 }); oct('mbeam', x, 4.3, 4.98, 0.3, 0.07, 0.035, { t: 1.05, uv: 1.36 }); }
+        for (const s of [-1, 1]) { for (const y of [4.62, 5.34]) wood([PX + s * 1.55, y, 3.98], [PX + s * 1.55, y, ZF + 0.1], 0.17, 0.14, 1.1); for (let i = 0; i < 3; i++) { const z = 3.32 + i * 0.26; oct('mbeam', PX + s * 1.55, z, 4.68, 0.3, 0.035, 0.07, { t: 1.05, uv: 1.36 }); oct('mbeam', PX + s * 1.55, z, 4.98, 0.3, 0.07, 0.035, { t: 1.05, uv: 1.36 }); } }
+        const R = (x0, x1, za, zb) => ({ x0, x1, z0: za, z1: zb });
+        return { rects: [R(-8.75, 8.55, -5.75, 2.75), R(4.9, 8.0, 2.6, 3.2), R(PX - 3.95, PX + 3.95, 2.6, 3.65), R(PX - 2.65, PX + 2.65, 3.5, 4.75), R(PX - 2.6, PX + 2.6, 4.6, 5.95)], platform: null, w: 18.4, d: 12, h: 11.9 };
+    }
+
     // ------------------------------------------------------------------ вход в Храм Стихий (саванна): врата-пилоны с печатью
     // Фасад — локальный +Z. Два пилона с рунами четырёх стихий, архитрав с карнизом, между ними — светящаяся печать-портал.
     function buildTempleGate(B, cfg) {
@@ -3772,8 +3960,8 @@
     }
     const _v2 = new THREE.Vector2();
 
-    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, beachStair: buildBeachStair, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, fortGate: buildFortGate, fortTower: buildFortTower, barracks: buildBarracks, stable: buildStable, forge: buildForge, apothecary: buildApothecary, tailor: buildTailor, cellarGate: buildCellarGate, oldHouse: buildOldHouse, marketStall: buildMarketStall, fountain: buildFountain, buildTempleGate };
-    const CAMERA_BLOCK = { oldHouse: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam', 'raw', 'splank'], tailor: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], apothecary: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], stable: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], forge: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], fortGate: ['fstone', 'mstone', 'mbeam', 'slate'], fortTower: ['fstone', 'mstone', 'mbeam', 'slate'], barracks: ['mstone', 'mplinth', 'mbeam', 'slate', 'fbanner'], seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'], marketStall: [], fountain: [], beachStair: [] };
+    const TYPES = { seaWarehouse: buildSeaWarehouse, seaQuay: buildSeaQuay, beachStair: buildBeachStair, seaPier: buildSeaPier, templeGate: buildTempleGate, portalVeil: buildPortalVeil, stoneHouse: buildStoneHouse, hearthCottage: buildHearthCottage, lodge: buildTimberLodge, marbleTemple: buildMarbleTemple, chapel: buildChapel, harbourOffice: buildHarbourOffice, tavern: buildTavern, villageTavern: buildVillageTavern, runeGate: buildRuneGate, corral: buildCorral, royalCorral: buildRoyalCorral, castleWall: buildCastleWall, fortGate: buildFortGate, fortTower: buildFortTower, barracks: buildBarracks, stable: buildStable, forge: buildForge, apothecary: buildApothecary, tailor: buildTailor, cellarGate: buildCellarGate, oldHouse: buildOldHouse, academy: buildAcademy, marketStall: buildMarketStall, fountain: buildFountain, buildTempleGate };
+    const CAMERA_BLOCK = { academy: ['mstone', 'mplinth', 'slate', 'mbeam', 'fbanner', 'potion', 'raw', 'gold'], oldHouse: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam', 'raw', 'splank'], tailor: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], apothecary: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], stable: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], forge: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], fortGate: ['fstone', 'mstone', 'mbeam', 'slate'], fortTower: ['fstone', 'mstone', 'mbeam', 'slate'], barracks: ['mstone', 'mplinth', 'mbeam', 'slate', 'fbanner'], seaWarehouse: ['mplinth', 'mstone', 'plaster', 'slate', 'mbeam'], templeGate: ['stone'], stoneHouse: ['stone', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], hearthCottage: ['stone', 'slate', 'wood', 'plaster', 'deck', 'mstone', 'mplinth', 'mbeam'], lodge: ['slate', 'deck', 'mstone', 'mplinth', 'mbeam'], marbleTemple: ['marble', 'mgrey', 'slate'], chapel: ['mstone', 'mplinth', 'slate', 'mbeam'], harbourOffice: ['mstone', 'mplinth', 'plaster', 'slate', 'mbeam'], tavern: ['stone', 'plaster', 'slate', 'wood', 'mstone', 'mplinth', 'mbeam'], runeGate: ['stone', 'slate', 'wood'], villageTavern: ['vplaster', 'vbeam', 'vshingle', 'mplinth'], corral: [], royalCorral: [], castleWall: ['wallstone', 'wallcap'], marketStall: [], fountain: [], beachStair: [] };
 
     // ------------------------------------------------------------------ менеджер локации
     class AveloraTown {

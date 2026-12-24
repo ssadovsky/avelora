@@ -2722,6 +2722,7 @@ window.LOCATIONS = {
                 { id: 'rl_tower_nw', type: 'fortTower', x: -35.0, z: -39.0, r: 0, prep: false },
                 { id: 'rl_barracks', type: 'barracks', x: 90.58, z: 14.44, r: -Math.PI / 2, prep: false },
                 { id: 'rl_old_house', type: 'oldHouse', x: 90.88, z: -15.0, r: -Math.PI / 2, prep: false },   // старинный дом с синими крышами над залом подвала (2026-12-24, вместо Meshy hearth_cottage); габарит держать внутри camBoxes подвала
+                { id: 'rl_academy', type: 'academy', x: 68.98, z: -17.0, r: -Math.PI / 2, prep: false },   // академия магии (2026-12-24, вместо Meshy sapphire_academy): середина ступеней — z −15.7, там стоит магистр Элисандра; габарит держать внутри camBoxes подвала
                 // Конюшня и кузница (2026-12-23, town.js stable / forge) вместо Meshy blue_horseshoe_stable и ember_forge: те же место и габарит, без цветов
                 { id: 'rl_stable', type: 'stable', x: 68.13, z: 16.96, r: -Math.PI / 2, prep: false },
                 { id: 'rl_forge', type: 'forge', x: 43.62, z: 34.42, r: Math.PI / 2, prep: false },
@@ -2843,12 +2844,6 @@ window.LOCATIONS = {
             { id: 'rl.c3_fish_barrel', prop: 'cargo3_fish_barrel', x: -52.0, z: -64.0, r: 0.2, s: 1.0, yFrom: [71.0, 0.0], dy: 0.08 },
             { id: 'rl.c3_fish_basket2', prop: 'cargo3_fish_basket', x: -52.1, z: -57.2, r: 1.1, s: 1.0, yFrom: [71.0, 0.0], dy: 0.08 },
             { id: 'rl.c3_cart', prop: 'cargo3_cart', x: 10.5, z: -47.3, r: Math.PI / 2 + 0.12, s: 1.0, yFrom: [71.0, 0.0], dy: 0.0 },   // у крана (коллизия крана x 2…8, z −49.5…−45.5), вдоль набережной
-            // 2026-12-18 пляжницы (Meshy → авториг hero_pack.py, только Idle): у кромки воды на городском пляже (песок ~0.1), лицом к городу (r ≈ 0). Расстановка временная — решить, кто куда (лежать/сидеть/в воде)
-            { id: 'rl.beach_liora', prop: 'npc_beach_liora', x: 65.5, z: -60.3, r: 0.3 },
-            { id: 'rl.beach_mirena', prop: 'npc_beach_mirena', x: 77.0, z: -60.6, r: -0.4 },
-            { id: 'rl.beach_aisa', prop: 'npc_beach_aisa', x: 85.5, z: -60.2, r: 0.15 },
-            { id: 'rl.beach_velma', prop: 'npc_beach_velma', x: 99.5, z: -60.5, r: -0.2 },
-            { id: 'rl.beach_zarina', prop: 'npc_beach_zarina', x: 111.0, z: -60.3, r: 0.5 },
             // 2026-12-18 набережная пляжа: фонари на парапете (центр парапета z −50.35, верх +0.16), фонарь на локальном −x → r π/2 — фонарём к городу, лавки на мостовой лицом к морю
             { id: 'rl.bl_lamp1', prop: 'cargo3_lamp_post', x: 63.6, z: -50.35, r: Math.PI / 2, s: 1.0, yFrom: [71.0, 0.0], dy: 0.16 },
             { id: 'rl.bl_lamp2', prop: 'cargo3_lamp_post', x: 76.0, z: -50.35, r: Math.PI / 2, s: 1.0, yFrom: [71.0, 0.0], dy: 0.16 },
@@ -2980,7 +2975,7 @@ window.LOCATIONS = {
             // основание пристройки (самое выдвинутое) на x=63.1 — на 2 м над дорогой, как у других домов; южный край z=−8, тянется на север до z≈−26
             // Академия магии (Meshy Sapphire Manor, S=9.5, 200k тр., текстура цвета 4096): северная сторона главной улицы за часовней, на месте Meshy-дома; фасад на запад, к поперечной дороге;
             // основание (ступени, самое выдвинутое) на x=63.1 — на той же линии, что остальные здания; южный край z=−8, тянется на север до z≈−26
-            { id: 'runeLands.sapphire_academy', prop: 'sapphire_academy', x: 68.98, z: -17.0, r: -Math.PI / 2, dy: -0.05 },
+            // с 2026-12-24 академия магии процедурная (town.buildings: rl_academy, town.js academy) на том же месте
             // «Старинный дом с синими крышами» (Meshy Moonlit Hearth Cottage, S=9.5, 90k тр.): фасадом на запад к поперечной дороге; основание пристройки (самое выдвинутое) на x=63.1,
             // сдвинут на север за академию через 2 м: южный край z=−28, тянется на север до z≈−46
             // с 2026-12-24 старинный дом над залом подвала процедурный (town.buildings: rl_old_house, town.js oldHouse) на том же месте

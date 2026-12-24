@@ -3919,11 +3919,11 @@ class AveloraGame {
     // Индекс пересобирается, если модель сдвинули/масштабировали.
     _modelRayLimit(model, origin, dir, maxDist) {
         const e = model.matrixWorld.elements;
-        const key = e[12].toFixed(2) + ',' + e[13].toFixed(2) + ',' + e[14].toFixed(2) + ',' + e[0].toFixed(3) + ',' + e[5].toFixed(3) + ',' + e[2].toFixed(3);
         let c = model.userData._cb;
-        if (!c || c.key !== key) {
+        // объект переставили — индекс строится заново. Сравнение числами: вызовов до 20 тысяч за кадр, строки (toFixed) здесь стоили 20–50 мс
+        if (!c || Math.abs(c.k0 - e[12]) > 0.005 || Math.abs(c.k1 - e[13]) > 0.005 || Math.abs(c.k2 - e[14]) > 0.005 || Math.abs(c.k3 - e[0]) > 0.0005 || Math.abs(c.k4 - e[5]) > 0.0005 || Math.abs(c.k5 - e[2]) > 0.0005) {
             c = model.userData._cb = this._buildRayIndex(model);
-            c.key = key;
+            c.k0 = e[12]; c.k1 = e[13]; c.k2 = e[14]; c.k3 = e[0]; c.k4 = e[5]; c.k5 = e[2];
         }
         if (!c.nTri) return null;
         return this._rayIndexHit(c, origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, maxDist + 0.5);
