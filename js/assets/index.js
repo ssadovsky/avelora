@@ -119,7 +119,7 @@ window.AVELORA_ASSET_INDEX = {
   "npcs/forest_wanderer": ["m/npcs__forest_wanderer.js", "8f4d9b4ee5"],
   "npcs/frost_hunter": ["m/npcs__frost_hunter.js", "c68e3ff54a"],
   "npcs/frost_shaman": ["m/npcs__frost_shaman.js", "c79fbce9f7"],
-  "npcs/herbalist": ["m/npcs__herbalist.js", "18843f7800"],
+  "npcs/herbalist": ["m/npcs__herbalist.js", "86b97d90f5"],
   "npcs/ironbeard": ["m/npcs__ironbeard.js", "893002ddc1"],
   "npcs/lirael": ["m/npcs__lirael.js", "ed4c4485e9"],
   "npcs/malakar": ["m/npcs__malakar.js", "631b89c513"],
