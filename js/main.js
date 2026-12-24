@@ -30,7 +30,7 @@
  */
 
 // HUD elements that must not trigger ground clicks / camera gestures
-const UI_SELECTOR = '#player-frame, #player-frame *, #target-frame, #target-frame *, #player-portrait-btn, #player-portrait-btn *, .player-portrait-wrap, .player-portrait-wrap *, #hud-top-left, #compass-btn, #cam-btn, #menu-btn, #joy-zone, #skill-bar, #auto-actions-dock, #auto-actions-dock *, .auto-action-btn, .auto-action-btn *, .auto-action-group, .auto-action-group *, .auto-action-chevron, .auto-action-chevron *, .auto-action-popup, .auto-action-popup *, #inventory-panel, #chest-panel, #build-panel, #build-bar, #dialog-panel, #skills-panel, #crafting-panel, #hero-panel, #quests-panel, #quest-tracker, #quest-tracker *, #potion-modal, .micromenu-dock, .micromenu-container, #item-tooltip, #quantity-modal, #pause-overlay, #character-select-overlay, #hp-bar, #mana-bar, #xp-bar, #death-overlay, #map-overlay, #orientation-warning';
+const UI_SELECTOR = '#fps-counter, #player-frame, #player-frame *, #target-frame, #target-frame *, #player-portrait-btn, #player-portrait-btn *, .player-portrait-wrap, .player-portrait-wrap *, #hud-top-left, #compass-btn, #cam-btn, #menu-btn, #joy-zone, #skill-bar, #auto-actions-dock, #auto-actions-dock *, .auto-action-btn, .auto-action-btn *, .auto-action-group, .auto-action-group *, .auto-action-chevron, .auto-action-chevron *, .auto-action-popup, .auto-action-popup *, #inventory-panel, #chest-panel, #build-panel, #build-bar, #dialog-panel, #skills-panel, #crafting-panel, #hero-panel, #quests-panel, #quest-tracker, #quest-tracker *, #potion-modal, .micromenu-dock, .micromenu-container, #item-tooltip, #quantity-modal, #pause-overlay, #character-select-overlay, #hp-bar, #mana-bar, #xp-bar, #death-overlay, #map-overlay, #orientation-warning';
 window.AVELORA_UI_SELECTOR = UI_SELECTOR; // ui_hotbar.js: "released over the world?" (drop from the bag)
 
 // Real-time (not game-time) interval for the save-progress heartbeat. This is
@@ -2590,6 +2590,10 @@ class AveloraGame {
 
         // FPS counter toggle — lives in Settings, remembered in localStorage ('avelora_fps_counter').
         this.fpsEl = document.getElementById('fps-counter');
+        if (this.fpsEl && window.AveloraLag) {   // клик по счётчику — журнал просадок в буфер обмена
+            this.fpsEl.title = 'Клик — скопировать журнал просадок';
+            this.fpsEl.addEventListener('click', (e) => { e.stopPropagation(); const ok = window.AveloraLag.copy(); if (this.ui && this.ui.floatText) this.ui.floatText(ok ? 'Журнал просадок скопирован' : 'Не удалось скопировать'); });
+        }
         const fpsToggle = document.getElementById('fps-toggle');
         const setFpsCounter = (on) => {
             this.fpsCounterEnabled = !!on;
@@ -4106,7 +4110,7 @@ class AveloraGame {
             const extra = inf ? ' | calls ' + inf.render.calls + ' | tri ' + Math.round(inf.render.triangles / 1000) + 'k' : '';
             const G = window.GFX;
             this.fpsEl.textContent = Math.round(this._fpsSmoothed) + ' FPS' + extra +
-                (G ? ' | ' + G.tier + ' dpr ' + this.renderer.getPixelRatio() + ' cap ' + G.fpsCap : '');
+                (G ? ' | ' + G.tier + ' dpr ' + this.renderer.getPixelRatio() + ' cap ' + G.fpsCap : '') + (window.AveloraLag && !this.isPaused ? window.AveloraLag.short() : '');
         }
     }
 
@@ -4185,6 +4189,7 @@ class AveloraGame {
         // particles, markers, camera, timers). Only redraw the frozen frame
         // when the canvas was cleared (window resize).
         if (this.isPaused) {
+            if (window.AveloraLag) window.AveloraLag.reset();
             if (this.needsRender) {
                 this.drawFrame();
                 this.needsRender = false;
@@ -4199,10 +4204,14 @@ class AveloraGame {
             return;
         }
 
+        const lag = this.fpsCounterEnabled ? window.AveloraLag : null;   // журнал просадок (lag_log.js), только при включённом счётчике FPS
+        const t0 = lag ? performance.now() : 0;
         this.simulate(delta);
+        const t1 = lag ? performance.now() : 0;
 
         // Render scene
         this.drawFrame();
+        if (lag) lag.frame(this, t0, t1 - t0, performance.now() - t1);
     }
 
     /**

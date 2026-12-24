@@ -1498,7 +1498,7 @@
             background: rgba(12, 16, 18, 0.78);
             border: 1px solid rgba(195, 160, 95, 0.4);
             border-radius: 3px;
-            pointer-events: none;
+            pointer-events: auto; cursor: pointer;
             display: none;
         }
 
