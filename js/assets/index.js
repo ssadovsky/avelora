@@ -116,7 +116,7 @@ window.AVELORA_ASSET_INDEX = {
   "npcs/blacksmith": ["m/npcs__blacksmith.js", "2fd968f3c9"],
   "npcs/dragon_huntress": ["m/npcs__dragon_huntress.js", "349c9525ed"],
   "npcs/fangbound_warden": ["m/npcs__fangbound_warden.js", "793a63cc21"],
-  "npcs/forest_wanderer": ["m/npcs__forest_wanderer.js", "8f4d9b4ee5"],
+  "npcs/forest_wanderer": ["m/npcs__forest_wanderer.js", "85e69bdb97"],
   "npcs/frost_hunter": ["m/npcs__frost_hunter.js", "c68e3ff54a"],
   "npcs/frost_shaman": ["m/npcs__frost_shaman.js", "c79fbce9f7"],
   "npcs/herbalist": ["m/npcs__herbalist.js", "86b97d90f5"],
