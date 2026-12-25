@@ -317,7 +317,10 @@
 				renderer.state.buffers.depth.setMask( true ); // make sure the depth buffer is writable so it can be properly cleared, see #18897
 
 				if ( renderer.autoClear === false ) renderer.clear();
+				// Avelora: water.js на время отражения подменяет деревья лёгкими и прячет дальнее (mirrorPrep → функция возврата)
+				const mirrorDone = scope.mirrorPrep ? scope.mirrorPrep( camera ) : null;
 				renderer.render( scene, mirrorCamera );
+				if ( mirrorDone ) mirrorDone();
 				scope.visible = true;
 				renderer.xr.enabled = currentXrEnabled;
 				renderer.shadowMap.autoUpdate = currentShadowAutoUpdate;

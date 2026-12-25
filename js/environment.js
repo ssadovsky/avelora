@@ -13,6 +13,58 @@
  *   released with `dispose()` on location change.
  */
 const ENV_CHUNK_SIZE = 20; // meters
+// Дальше этого расстояния (м) деревья рисуются третьей, самой лёгкой ступенью (veryFarGeometry)
+const TREE_VFAR_R = 85;
+const VFAR_CACHE = new WeakMap();
+/**
+ * Самая дальняя ступень дерева из дальней модели (<ключ>_far), файлов не нужно: листва (много отдельных карточек) —
+ * остаётся ~40% карточек, каждая крупнее (крона не лысеет);
+ * ствол с ветками не прореживается, только огрубляется целиком (AveloraFarGeometry), иначе кроны повисают в воздухе.
+ * Листва узнаётся по форме: кусков много и в каждом не больше 4 треугольников. По материалу нельзя: у tree_evergreen ствол тоже MASK.
+ */
+function veryFarGeometry(geo) {
+    if (VFAR_CACHE.has(geo)) return VFAR_CACHE.get(geo);
+    let out = null;
+    const P = geo.attributes.position, I = geo.index;
+    if (P && I && I.count > 1500 && !geo.groups.length) {
+        const n = P.count, up = new Uint32Array(n);
+        for (let i = 0; i < n; i++) up[i] = i;
+        const root = i => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
+        for (let i = 0; i < I.count; i += 3) { const a = root(I.getX(i)); up[root(I.getX(i + 1))] = a; up[root(I.getX(i + 2))] = root(a); }
+        const comp = new Map();
+        for (let i = 0; i < I.count; i += 3) { const r = root(I.getX(i)); let c = comp.get(r); if (!c) comp.set(r, c = []); c.push(i); }
+        const list = Array.from(comp.values());
+        if (list.length >= 40 && list.every(t => t.length <= 4)) {
+            const KEEP = 0.4, GROW = 1.5;
+            const map = new Map(), src = [], idx = [], cen = [];
+            let k = 0;
+            for (const tris of list) {
+                k++;
+                if (((k * 0.618034) % 1) >= KEEP) continue;
+                const own = new Set(); let x = 0, y = 0, z = 0;
+                for (const t of tris) for (let j = 0; j < 3; j++) { const v = I.getX(t + j); if (!own.has(v)) { own.add(v); x += P.getX(v); y += P.getY(v); z += P.getZ(v); } }
+                x /= own.size; y /= own.size; z /= own.size;
+                for (const v of own) { map.set(v, src.length); src.push(v); cen.push(x, y, z); }
+                for (const t of tris) for (let j = 0; j < 3; j++) idx.push(map.get(I.getX(t + j)));
+            }
+            out = new THREE.BufferGeometry();
+            for (const name in geo.attributes) {
+                const A = geo.attributes[name], z = A.itemSize, arr = new Float32Array(src.length * z);
+                for (let i = 0; i < src.length; i++) {
+                    const v = src[i];
+                    arr[i * z] = A.getX(v); if (z > 1) arr[i * z + 1] = A.getY(v); if (z > 2) arr[i * z + 2] = A.getZ(v); if (z > 3) arr[i * z + 3] = A.getW(v);
+                    if (name === 'position') for (let j = 0; j < 3; j++) arr[i * z + j] = cen[i * 3 + j] + (arr[i * z + j] - cen[i * 3 + j]) * GROW;
+                }
+                out.setAttribute(name, new THREE.BufferAttribute(arr, z));
+            }
+            out.setIndex(idx);
+        } else if (window.AveloraFarGeometry) out = window.AveloraFarGeometry(geo, 60, 500);
+    }
+    VFAR_CACHE.set(geo, out);
+    return out;
+}
+// Дальше этого расстояния (м) кусты рисуются лёгкой моделью <ключ>_far
+const SHRUB_LOD_R = 12;
 // V0.3: множители радиуса куллинга чанков (GFX.grassRadius * mul)
 const CULL_INNER_MUL = { dandelions_lod: 0.45 };
 const CULL_RADIUS_MUL = { grass: 1.0, dandelions: 0.45, dandelions_lod: 1.0, flowers: 1.2, branches: 1.0, ferns: 1.3, flowerbeds: 2.4, reeds: 1.5, shrubs: 2.4 };
@@ -301,7 +353,23 @@ class LakesideEnvironment {
                     far.userData.instanceIds = mesh.userData.instanceIds;
                     far.visible = false;
                     this.root.add(far);
-                    this.lodMeshes.push({ near: mesh, far, x: chunk.ox, z: chunk.oz });
+                    let vfar = null;
+                    const vg = kind === 'trees' ? veryFarGeometry(farPart.geometry) : null;
+                    if (vg) {
+                        const g3 = new THREE.BufferGeometry();
+                        g3.setIndex(vg.index);
+                        Object.keys(vg.attributes).forEach(k => g3.setAttribute(k, vg.attributes[k]));
+                        g3.boundingSphere = geo.boundingSphere.clone(); g3.boundingBox = geo.boundingBox.clone();
+                        vfar = new THREE.InstancedMesh(g3, farPart.material, chunk.list.length);
+                        vfar.instanceMatrix = mesh.instanceMatrix;
+                        vfar.frustumCulled = true; vfar.castShadow = false; vfar.receiveShadow = false;
+                        vfar.layers.mask = mesh.layers.mask;
+                        vfar.position.copy(mesh.position);
+                        vfar.userData.kind = kind; vfar.userData.instanceIds = mesh.userData.instanceIds;
+                        vfar.visible = false;
+                        this.root.add(vfar);
+                    }
+                    this.lodMeshes.push({ near: mesh, far, vfar, x: chunk.ox, z: chunk.oz, r: opts.lodR || 0 });
                 }
             });
 
@@ -847,11 +915,18 @@ class LakesideEnvironment {
             if (!list.length) return;
             const baseScale = defaultScales[typeKey] || 1.9;
 
-            this.loadModel(typeKey, (gltf) => {
-                let shrubMesh = null;
-                gltf.scene.traverse(c => {
-                    if (c.isMesh && !shrubMesh) shrubMesh = c;
-                });
+            // Дальняя версия куста (<ключ>_far): листьев втрое меньше, но крупнее; ближе SHRUB_LOD_R — обычная
+            const farKey = typeKey + '_far';
+            const hasFar = !!(window.AveloraAssets && window.AveloraAssets.known(farKey));
+            let nearGltf = null, farGltf = hasFar ? undefined : null;
+            const firstMesh = (gltf) => {
+                let m = null;
+                if (gltf) gltf.scene.traverse(c => { if (c.isMesh && !m) m = c; });
+                return m;
+            };
+            const tryBuild = () => {
+                if (!nearGltf || farGltf === undefined) return;
+                const shrubMesh = firstMesh(nearGltf), farMesh = firstMesh(farGltf);
                 if (!shrubMesh) return;
 
                 if (shrubMesh.material) {
@@ -868,8 +943,13 @@ class LakesideEnvironment {
                         const rotY = (sp.r !== undefined) ? sp.r : ((idx * 1.618) % (Math.PI * 2));
                         d.rotation.set(0, rotY, 0);
                         d.scale.set(scale, scale, scale);
-                    }, { castShadow: false, reflect: false });
-            });
+                    }, {
+                        castShadow: false, reflect: false, lodR: SHRUB_LOD_R,
+                        farParts: farMesh ? [{ geometry: farMesh.geometry, material: shrubMesh.material }] : null
+                    });
+            };
+            this.loadModel(typeKey, (g) => { nearGltf = g; tryBuild(); });
+            if (hasFar) this.loadModel(farKey, (g) => { farGltf = g; tryBuild(); });
         });
     }
 
@@ -1392,13 +1472,6 @@ class LakesideEnvironment {
         const LR = (window.GFX && window.GFX.treeLodR) || 50;
         const LRloc = this.location && this.location.gfx && this.location.gfx.treeLodR;   // локация может только уменьшить дальность (тяжёлый лес опушки)
         const LRe = LRloc ? Math.min(LR, LRloc) : LR;
-        for (const c of this.lodMeshes) {
-            const dx = c.x - playerPos.x, dz = c.z - playerPos.z;
-            const lim = LRe + CULL_CHUNK_HALF_DIAG;
-            const near = (dx * dx + dz * dz) <= lim * lim;
-            if (c.near.visible !== near) c.near.visible = near;
-            if (c.far.visible === near) c.far.visible = !near;
-        }
         const R = window.GFX ? window.GFX.grassRadius : 1e9;
         const px = playerPos.x, pz = playerPos.z;
         for (const c of this.cullMeshes) {
@@ -1412,6 +1485,16 @@ class LakesideEnvironment {
                 vis = inLim <= 0 || d2 >= inLim * inLim;
             }
             c.mesh.visible = vis;
+        }
+        for (const c of this.lodMeshes) {
+            const dx = c.x - playerPos.x, dz = c.z - playerPos.z;
+            const lim = (c.r ? Math.min(LRe, c.r) : LRe) + CULL_CHUNK_HALF_DIAG;
+            const near = (dx * dx + dz * dz) <= lim * lim;
+            const vlim = TREE_VFAR_R + CULL_CHUNK_HALF_DIAG, very = !!c.vfar && !near && (dx * dx + dz * dz) > vlim * vlim;
+            const inR = c.r ? c.near.visible : true;   // кусты: цикл выше только что решил, видны ли они вообще
+            if (c.near.visible !== (inR && near)) c.near.visible = inR && near;
+            if (c.far.visible !== (inR && !near && !very)) c.far.visible = inR && !near && !very;
+            if (c.vfar && c.vfar.visible !== very) c.vfar.visible = very;
         }
     }
 

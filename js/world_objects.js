@@ -36,6 +36,61 @@
 
     const CONTAINER_REACH = 1.7;  // meters from the chest's edge at which it can be opened
     const NEAR_LOAD_R = 45;       // м: пропы ближе ждёт экран загрузки, остальные подгружаются уже в игре (_drainBgTasks)
+    const NPC_LOD_DIST = 16;      // м от камеры: дальше персонаж рисуется лёгкой сеткой (farNpcGeometry)
+    /**
+     * Лёгкая сетка персонажа для дальних планов (текстура и скелет те же).
+     * Вершины, попавшие в одну клетку (рост / 85, ~2 см) и в один кусок развёртки, сливаются в одну; пустые треугольники выбрасываются.
+     * Положение и веса — общие на всю клетку, поэтому по швам развёртки щелей нет.
+     * Файлов не нужно: считается один раз при загрузке модели (десятки мс). null — если выигрыш мал.
+     */
+    function farNpcGeometry(geo, cells, minTris) {
+        const flat = A => {   // общий буфер (interleaved) → обычный массив
+            if (!A || !A.isInterleavedBufferAttribute) return A;
+            const z = A.itemSize, D = A.data.array, st = A.data.stride, arr = new D.constructor(A.count * z);
+            for (let i = 0; i < A.count; i++) for (let j = 0; j < z; j++) arr[i * z + j] = D[i * st + A.offset + j];
+            return new THREE.BufferAttribute(arr, z, A.normalized);
+        };
+        const P = geo.attributes.position, N = geo.attributes.normal, I = geo.index;
+        if (!P || !I || I.count < (minTris || 15000) * 3 || geo.groups.length || geo.morphAttributes.position) return null;
+        geo.computeBoundingBox();
+        const b = geo.boundingBox, cell = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) / (cells || 85), n = P.count;
+        // куски развёртки: вершины, связанные треугольниками (вершины из разных кусков сливать нельзя — рисунок рвётся)
+        const up = new Uint32Array(n); for (let i = 0; i < n; i++) up[i] = i;
+        const root = i => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
+        for (let i = 0; i < I.count; i += 3) { const a = root(I.getX(i)), c = root(I.getX(i + 1)); up[c] = a; const d = root(I.getX(i + 2)); up[d] = root(a); }
+        const first = new Map(), rep = new Uint32Array(n), glue = new Map(), pos = new Uint32Array(n);
+        for (let i = 0; i < n; i++) {
+            const x = Math.floor((P.getX(i) - b.min.x) / cell), y = Math.floor((P.getY(i) - b.min.y) / cell), z = Math.floor((P.getZ(i) - b.min.z) / cell);
+            const f = N ? (N.getZ(i) >= 0 ? 1 : 0) : 0;   // перёд и изнанка тонкой ткани — врозь
+            const c = ((x * 128 + y) * 128 + z) * 2 + f, k = c * n + root(i);
+            if (!glue.has(c)) glue.set(c, i);
+            pos[i] = glue.get(c);
+            const q = first.get(k);
+            if (q === undefined) { first.set(k, i); rep[i] = i; } else rep[i] = q;
+        }
+        const out = [], seen = new Set();
+        for (let i = 0; i < I.count; i += 3) {
+            const a = rep[I.getX(i)], c = rep[I.getX(i + 1)], d = rep[I.getX(i + 2)];
+            if (pos[a] === pos[c] || pos[c] === pos[d] || pos[a] === pos[d]) continue;
+            const lo = Math.min(a, c, d), hi = Math.max(a, c, d), k = (lo * n + (a + c + d - lo - hi)) * n + hi;
+            if (seen.has(k)) continue;
+            seen.add(k); out.push(a, c, d);
+        }
+        if (out.length > I.count * 0.6) return null;
+        const g = new THREE.BufferGeometry();
+        const used = new Int32Array(n).fill(-1), src = [];
+        for (let i = 0; i < out.length; i++) { const o = out[i]; if (used[o] < 0) { used[o] = src.length; src.push(o); } out[i] = used[o]; }
+        for (const k in geo.attributes) {
+            const A = flat(geo.attributes[k]), z = A.itemSize, arr = new A.array.constructor(src.length * z), common = k !== 'uv' && k !== 'normal';
+            for (let i = 0; i < src.length; i++) { const o = (common ? pos[src[i]] : src[i]) * z; for (let j = 0; j < z; j++) arr[i * z + j] = A.array[o + j]; }
+            g.setAttribute(k, new THREE.BufferAttribute(arr, z, A.normalized));
+        }
+        g.setIndex(new THREE.BufferAttribute(src.length > 65535 ? new Uint32Array(out) : new Uint16Array(out), 1));
+        g.boundingBox = geo.boundingBox.clone(); g.boundingSphere = geo.boundingSphere ? geo.boundingSphere.clone() : null;
+        return g;
+    }
+    window.AveloraFarGeometry = farNpcGeometry;   // ею же пользуются существа (creatures.js)
+    const NPC_SHADOW_DIST = 40;   // м: тень персонажа только вблизи героя (как у существ)
     const PICKUP_RANGE = 1.6;     // meters (2D) — auto pickup distance
     const MAX_PILE_VISUAL = 8;    // never draw more than this many models per pile
     const MIN_NAV_OBSTACLE = 0.55; // nav cells are 0.75 m — smaller radii might block no cell at all
@@ -516,6 +571,7 @@
                     const target = rec.npc.height || 1.75;
                     const k = target / height;
                     const holder = new THREE.Group();
+                    rec.skins = [];   // меши модели: cullNpcs() прячет их вне кадра
                     model.scale.setScalar(k);
                     // creature-style models face -Z / +Z differently: npc.facingOffset turns the model inside the holder
                     if (rec.npc.facingOffset) model.rotation.y = rec.npc.facingOffset;
@@ -524,6 +580,8 @@
                             o.castShadow = true;
                             o.receiveShadow = true;
                             o.frustumCulled = false;
+                            rec.skins.push(o);
+                            o.userData.geoNear = o.geometry; o.userData.geoFar = farNpcGeometry(o.geometry);
                         }
                     });
                     model.position.y = -box.min.y * k;
@@ -594,6 +652,36 @@
             rec.anim = name === 'Talk' ? 'Talk' : (rec.phase === 'talk' ? 'Talk' : 'Idle');
         }
 
+        /**
+         * Персонажи вне кадра не рисуются (ни в кадр, ни в тень, ни в отражение); тень — только вблизи.
+         * У SkinnedMesh frustumCulled выключен (границы — поза покоя), поэтому проверяем сферу вокруг фигуры.
+         * Прячутся сами меши: видимостью rec.model управляет companion.js. Вызов — main.js, сразу после камеры.
+         */
+        cullNpcs(cam) {
+            if (this.disposed || !cam || !this.npcMixers.length) return;
+            if (!this._nf) { this._nf = new THREE.Frustum(); this._nm = new THREE.Matrix4(); this._ns = new THREE.Sphere(); }
+            cam.updateMatrixWorld();
+            this._nm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+            this._nf.setFromProjectionMatrix(this._nm);
+            const s = this._ns, c = this.game.character;
+            for (const rec of this.npcMixers) {
+                if (!rec.model || !rec.skins) continue;
+                const p = rec.model.position, h = rec.h || 1.75;
+                s.center.set(p.x, p.y + h * 0.5, p.z);
+                s.radius = h + 2.5;                    // запас: жесты и тень, падающая в кадр
+                const vis = this._nf.intersectsSphere(s);
+                let shadow = true;
+                if (c && c.position) { const dx = p.x - c.position.x, dz = p.z - c.position.z; shadow = dx * dx + dz * dz < NPC_SHADOW_DIST * NPC_SHADOW_DIST; }
+                const cx = p.x - cam.position.x, cz = p.z - cam.position.z, lim = NPC_LOD_DIST + (rec._far ? -1 : 1);   // ±1 м — без мигания на границе
+                const far = cx * cx + cz * cz > lim * lim;
+                if (rec._far !== far) { rec._far = far; for (const m of rec.skins) if (m.userData.geoFar) m.geometry = far ? m.userData.geoFar : m.userData.geoNear; }
+                if (rec._inView === vis && rec._shadowOn === shadow) continue;
+                if (vis && rec._inView === false && rec._dt > 0) { rec.mixer.update(rec._dt); rec._dt = 0; }
+                rec._inView = vis; rec._shadowOn = shadow;
+                for (const m of rec.skins) { m.visible = vis; m.castShadow = shadow; }
+            }
+        }
+
         updateNpcs(delta) {
             const c = this.game.character;
             const talking = this.game.ui && this.game.ui.isDialogOpen && this.game.ui.isDialogOpen();
@@ -604,7 +692,9 @@
                     const dur = act.getClip().duration;
                     if (act.time >= dur - 0.25 || act.time < 0.05) { act.time = 0; act.timeScale = 0; rec.phase = 'idle'; rec.anim = 'Idle'; }
                 }
-                rec.mixer.update(delta || 0);
+                // вне кадра кости не считаем: время копится и отдаётся одним шагом при возвращении в кадр
+                rec._dt = (rec._dt || 0) + (delta || 0);
+                if (rec._inView !== false) { rec.mixer.update(rec._dt); rec._dt = 0; }
                 rec.t = (rec.t || 0) + (delta || 0);
                 // Breathing sway: ABSOLUTE offsets on the frozen pose (never accumulate on the bones —
                 // a frozen action stops writing them, so `+=` made her bend further every frame).
@@ -1247,6 +1337,7 @@
         getBlockers() { return this.props.filter(p => p.blocks !== false); }
 
         dispose() {
+            for (const rec of this.npcMixers || []) for (const m of rec.skins || []) { if (m.userData.geoNear) m.userData.geoNear.dispose(); if (m.userData.geoFar) m.userData.geoFar.dispose(); }
             // Meshes/geometries/materials live under locationRoot and are freed by
             // teardownLocation(); here we only drop references and stop pending work.
             this.disposed = true;

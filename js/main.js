@@ -1580,6 +1580,9 @@ class AveloraGame {
         }
         if (this.skills && this.skills.forCharacter(characterConfig.id).length) this.skills.prewarm();
 
+        // Текстуры, сетки и шейдеры всей локации — на видеокарту заранее, иначе рывки при первом взгляде на объект (warmup.js)
+        try { if (window.AveloraWarm) await window.AveloraWarm.load(this); } catch (e) { console.warn('[Avelora] warmup:', e); }
+
         // Warm up shaders & render fresh frame under loading overlay so old frame is never seen
         try {
             if (this.renderer && this.scene && this.camera) {
@@ -1926,6 +1929,7 @@ class AveloraGame {
           .then(() => { if (window.AveloraAssets) window.AveloraAssets.evictUnused(); });
         // Рендерим первый кадр под экраном загрузки: компиляция шейдеров и текстур в GPU
         // завершается до снятия оверлея, поэтому экран загрузки открывает уже готовый кадр без задержек и чёрных вспышек
+        try { if (window.AveloraWarm) await window.AveloraWarm.load(this); } catch (e) { console.warn('[Avelora] warmup:', e); }   // всё на видеокарту заранее (warmup.js)
         try {
             if (this.renderer && this.scene && this.camera) {
                 this.renderer.render(this.scene, this.camera);
@@ -2591,8 +2595,8 @@ class AveloraGame {
         // FPS counter toggle — lives in Settings, remembered in localStorage ('avelora_fps_counter').
         this.fpsEl = document.getElementById('fps-counter');
         if (this.fpsEl && window.AveloraLag) {   // клик по счётчику — журнал просадок в буфер обмена
-            this.fpsEl.title = 'Клик — скопировать журнал просадок';
-            this.fpsEl.addEventListener('click', (e) => { e.stopPropagation(); const ok = window.AveloraLag.copy(); if (this.ui && this.ui.floatText) this.ui.floatText(ok ? 'Журнал просадок скопирован' : 'Не удалось скопировать'); });
+            this.fpsEl.title = 'Клик — скопировать журнал просадок. Shift+клик — проверка, что тормозит (40 с, стойте на месте)';
+            this.fpsEl.addEventListener('click', (e) => { e.stopPropagation(); if (e.shiftKey) { window.AveloraLag.startTest(); return; } const ok = window.AveloraLag.copy(); if (this.ui && this.ui.floatText) this.ui.floatText(ok ? 'Журнал просадок скопирован' : 'Не удалось скопировать'); });
         }
         const fpsToggle = document.getElementById('fps-toggle');
         const setFpsCounter = (on) => {
@@ -4210,6 +4214,7 @@ class AveloraGame {
         const t1 = lag ? performance.now() : 0;
 
         // Render scene
+        if (window.AveloraWarm) window.AveloraWarm.tick(this);
         this.drawFrame();
         if (lag) lag.frame(this, t0, t1 - t0, performance.now() - t1);
     }
@@ -4323,6 +4328,7 @@ class AveloraGame {
         // Update camera and HUD
         this.updateCameraPosition(false, delta);
         if (this.creatures && this.creatures.cullToCamera) this.creatures.cullToCamera(this.camera);   // существа вне кадра не рисуются
+        if (this.worldObjects && this.worldObjects.cullNpcs) this.worldObjects.cullNpcs(this.camera);   // персонажи тоже
         this.updateHUD();
         this.updateWorldLabels();
     }

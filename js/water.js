@@ -81,6 +81,7 @@ class LakesideWater {
         this._probe = null;          // точки воды пересчитываются по рельефу новой локации (updateMirrorActive)
         this._probeTerrain = null;
         this.water.mirrorActive = true;
+        this.water.mirrorPrep = (cam) => this.mirrorPrep(cam);
         if (wType === 'none' || /[?&]nowater\b/.test(window.location.search)) {   // ?nowater — отладка нагрузки GPU
             this.water.visible = false;
             return;
@@ -196,6 +197,32 @@ class LakesideWater {
             this.foamMesh.position.set(posX, 0.02, posZ);
         }
         if (this.foamMesh) this.scene.add(this.foamMesh);
+    }
+
+    /**
+     * Перед отражением (Water.js): деревья — только лёгкие (<ключ>_far) и до MIRROR_TREE_R м от камеры, люди и звери — до MIRROR_BODY_R м.
+     * Предел 50 м у самой камеры отражения дальние участки не отсекает: косая плоскость отсечения по воде портит дальнюю грань пирамиды.
+     * Возвращает функцию, которая ставит всё как было.
+     */
+    mirrorPrep(cam) {
+        const MIRROR_TREE_R = 70, MIRROR_BODY_R = 30;
+        const g = window.game, saved = this._mirrorSaved || (this._mirrorSaved = []);
+        saved.length = 0;
+        if (!g || !cam) return null;
+        const px = cam.position.x, pz = cam.position.z;
+        const set = (o, v) => { if (o && o.visible !== v) { saved.push(o); o.visible = v; } };
+        const far2 = (x, z, r) => (x - px) * (x - px) + (z - pz) * (z - pz) > r * r;
+        const lod = g.environment && g.environment.lodMeshes;
+        if (lod) for (const c of lod) {
+            if (c.r) continue;   // кусты в отражение не попадают (слой 1)
+            set(c.near, false); set(c.vfar, false);
+            set(c.far, !far2(c.x, c.z, MIRROR_TREE_R));
+        }
+        const props = g.worldObjects && g.worldObjects.props;
+        if (props) for (const p of props) if (p.skins && p.skins.length && far2(p.x, p.z, MIRROR_BODY_R)) for (const m of p.skins) set(m, false);
+        const cr = g.creatures && g.creatures.list;
+        if (cr) for (const r of cr) if (r.group && r.group.visible && far2(r.x, r.z, MIRROR_BODY_R)) set(r.group, false);
+        return this._mirrorDone || (this._mirrorDone = () => { for (const o of this._mirrorSaved) o.visible = !o.visible; this._mirrorSaved.length = 0; });
     }
 
     /**

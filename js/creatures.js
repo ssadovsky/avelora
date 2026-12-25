@@ -496,6 +496,13 @@
                     finish(null, null);
                 }
             }));
+            if (!hasFar) this.templates[type] = this.templates[type].then(tpl => {
+                // готовой дальней модели нет — считаем лёгкую сетку сами (world_objects.js, farNpcGeometry); если хоть одна часть не упростилась — без неё
+                if (!tpl || tpl.fallback || !window.AveloraFarGeometry) return tpl;
+                const geos = [], big = []; tpl.scene.traverse(o => { if (o.isSkinnedMesh) { const f = window.AveloraFarGeometry(o.geometry, 50, 2000); geos.push(f || o.geometry); if (f) big.push(f); } });
+                if (big.length) { (this.autoGeos = this.autoGeos || []).push(...big); tpl.farGeos = geos; tpl.autoLod = big; tpl.lodDist = Math.min(CREATURE_LOD_DIST, Math.max(14, tpl.height * 14)); }
+                return tpl;
+            });
             if (hasFar) this.templates[type] = this.templates[type].then(tpl => this.loadFarGeos(farKey).then(geos => { if (tpl && !tpl.fallback && geos.length) tpl.farGeos = geos; return tpl; }));
             return this.templates[type];
         }
@@ -561,7 +568,7 @@
                 });
                 group.add(model);
                 // LOD: дальняя геометрия на том же скелете и с тем же (уже клонированным) материалом — вспышка удара, лёд и т. п. работают и на ней
-                rec.lod = null; rec._lodFar = false;
+                rec.lod = null; rec._lodFar = false; rec.lodDist = tpl.lodDist || CREATURE_LOD_DIST; rec.lodShadow = !!tpl.autoLod;
                 if (tpl.farGeos && tpl.farGeos.length) {
                     const nears = []; model.traverse(o => { if (o.isSkinnedMesh) nears.push(o); });
                     if (nears.length === tpl.farGeos.length) {
@@ -570,7 +577,7 @@
                             far.name = near.name + '_far';
                             far.position.copy(near.position); far.quaternion.copy(near.quaternion); far.scale.copy(near.scale);
                             far.bind(near.skeleton, near.bindMatrix);
-                            far.frustumCulled = false; far.castShadow = false; far.receiveShadow = true; far.visible = false;
+                            far.frustumCulled = false; far.castShadow = rec.lodShadow; far.receiveShadow = true; far.visible = false;
                             far.userData.lodFar = true;
                             near.parent.add(far);
                             return { near, far };
@@ -907,7 +914,8 @@
                     const vis = d2 < CREATURE_DRAW_DIST * CREATURE_DRAW_DIST;
                     rec._inRange = vis;
                     if (rec.lod) {
-                        const farOn = d2 > CREATURE_LOD_DIST * CREATURE_LOD_DIST;
+                        const lim = rec.lodDist + (rec._lodFar ? -1 : 1);   // ±1 м — без мигания на границе
+                        const farOn = d2 > lim * lim;
                         if (rec._lodFar !== farOn) {
                             rec._lodFar = farOn;
                             for (let k = 0; k < rec.lod.length; k++) { rec.lod[k].near.visible = !farOn; rec.lod[k].far.visible = farOn; }
@@ -917,7 +925,7 @@
                         const sh = d2 < CREATURE_SHADOW_DIST * CREATURE_SHADOW_DIST;
                         if (rec._shadowOn !== sh) {
                             rec._shadowOn = sh;
-                            rec.group.traverse(o => { if (o.isMesh && !o.userData.lodFar) o.castShadow = sh; });
+                            rec.group.traverse(o => { if (o.isMesh && (rec.lodShadow || !o.userData.lodFar)) o.castShadow = sh; });
                         }
                     }
                 }
@@ -2624,6 +2632,7 @@
             this.proxies.length = 0;
             Object.keys(this.proxyGeos).forEach(k => this.proxyGeos[k].dispose());
             this.proxyGeos = {};
+            (this.autoGeos || []).forEach(q => q.dispose()); this.autoGeos = null;
             if (this._iceRes) {
                 this._iceRes.ringGeo.dispose();
                 this._iceRes.ringMat.dispose();
